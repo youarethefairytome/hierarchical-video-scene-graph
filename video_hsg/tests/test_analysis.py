@@ -18,7 +18,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from video_hsg.analysis import AnalysisWorkspace, DEFAULT_PROMPT, endpoint_url, parse_result, validate_result
+from video_hsg.analysis import (
+    AnalysisWorkspace,
+    DEFAULT_PROMPT,
+    endpoint_url,
+    parse_result,
+    rank_important_entities,
+    validate_result,
+)
 from scene_fixtures import scene_workspace
 
 RESULT = {"entities": [{"id": "E1", "name": "测试物体", "category": "物体", "description": "测试证据",
@@ -170,6 +177,44 @@ class AnalysisTest(unittest.TestCase):
         for change in ({"summary": ""}, {"entities": "wrong"}, {"events": [{"start_seconds": float("nan")}]}):
             with self.assertRaises(ValueError):
                 validate_result({**RESULT, **change}, 1.2)
+
+    def test_important_entities_have_stable_graph_based_ranking(self):
+        entities = [
+            {"id": "E3", "name": "关系中心", "graph_node_ids": ["track_central"], "evidence_seconds": [2.0]},
+            {"id": "E2", "name": "长期出现", "graph_node_ids": ["track_persistent"], "evidence_seconds": [0.0]},
+            {"id": "E1", "name": "备用", "graph_node_ids": [], "evidence_seconds": [0.0, 1.0]},
+        ]
+        bundle = {
+            "tracks": [
+                {"track_id": "track_central", "observation_count": 8, "start_frame": 0, "end_frame": 7},
+                {"track_id": "track_persistent", "observation_count": 12, "start_frame": 0, "end_frame": 11},
+            ],
+            "temporal_relations": [
+                {"subject_track_id": "track_central", "object_track_id": "track_persistent"},
+                {"subject_track_id": "track_central", "object_track_id": "other"},
+            ],
+        }
+
+        self.assertEqual(
+            [entity["id"] for entity in rank_important_entities(entities, bundle)],
+            ["E2", "E3", "E1"],
+        )
+        self.assertEqual(
+            [entity["id"] for entity in rank_important_entities(list(reversed(entities)), bundle)],
+            ["E2", "E3", "E1"],
+        )
+
+    def test_important_entity_fallback_order_is_stable_without_graph(self):
+        entities = [
+            {"id": "E2", "name": "Zulu", "evidence_seconds": [2.0]},
+            {"id": "E1", "name": "Alpha", "evidence_seconds": [1.0]},
+            {"id": "E3", "name": "Beta", "evidence_seconds": [1.0, 2.0]},
+        ]
+
+        self.assertEqual(
+            [entity["id"] for entity in rank_important_entities(entities)],
+            ["E3", "E1", "E2"],
+        )
 
     def test_missing_graph_blocks_requests_and_changed_graph_invalidates_cache(self):
         with self.assertRaisesRegex(ValueError, "场景图"):

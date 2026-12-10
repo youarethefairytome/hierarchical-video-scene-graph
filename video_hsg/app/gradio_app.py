@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -107,6 +108,104 @@ def _ablation_frame(session: DemoSession | None) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=[title for _, title in columns])
 
 
+def _algorithm_comparison_frame(session: DemoSession | None) -> pd.DataFrame:
+    columns = [
+        ("algorithm", "关联算法"),
+        ("evaluated_frames", "评测帧数"),
+        ("detection_count", "检测数"),
+        ("observations", "观测数"),
+        ("tracks", "轨迹数"),
+        ("confirmed", "轨迹≥2观测数"),
+        ("mean_length", "平均轨迹长度"),
+        ("singleton_ratio", "单观测轨迹比例"),
+        ("link_disagreement_percent", "关联差异率 vs Hungarian (%)"),
+        ("link_disagreements", "不同关联连接数"),
+        ("accepted_matches", "接受匹配"),
+        ("runtime_median_seconds", "整段耗时中位数/秒（3次）"),
+    ]
+    items = (session.bundle.get("algorithm_comparison") or []) if session else []
+    rows = [[item.get(key, "") for key, _ in columns] for item in items]
+    return pd.DataFrame(rows, columns=[title for _, title in columns])
+
+
+KITTI_STRATEGY_LABELS = {
+    "hungarian": "Hungarian",
+    "greedy": "Greedy 贪心",
+    "min_cost_flow_global": "Min-Cost Flow 全局",
+    "kalman_reid": "Kalman + ReID",
+}
+KITTI_CLASS_LABELS = {"car": "汽车 (car)", "pedestrian": "行人 (pedestrian)"}
+
+
+def _kitti_report() -> dict | None:
+    path = ROOT / "data" / "kitti_tracking" / "trackeval" / "kitti_eval_report.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _kitti_metrics_frame(report: dict | None) -> pd.DataFrame:
+    columns = ["关联算法", "类别", "HOTA", "DetA", "AssA", "IDF1", "MOTA"]
+    rows = []
+    if report:
+        for key, label in KITTI_STRATEGY_LABELS.items():
+            node = report.get("results", {}).get(key, {})
+            for cls in ("car", "pedestrian"):
+                m = node.get(cls)
+                if not m:
+                    continue
+                rows.append([
+                    label, KITTI_CLASS_LABELS[cls],
+                    round(m.get("HOTA", 0), 3), round(m.get("DetA", 0), 3),
+                    round(m.get("AssA", 0), 3), round(m.get("IDF1", 0), 3),
+                    round(m.get("MOTA", 0), 2),
+                ])
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _kitti_runtime_frame(report: dict | None) -> pd.DataFrame:
+    columns = ["关联算法", "累计耗时/秒（21序列）", "峰值内存/MB"]
+    rows = []
+    if report:
+        timing = report.get("timing", {})
+        for key, label in KITTI_STRATEGY_LABELS.items():
+            t = timing.get(key)
+            if not t:
+                continue
+            rows.append([label, round(t.get("seconds", 0), 1), round(t.get("peak_mb", 0))])
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _kitti_text(report: dict | None) -> str:
+    if not report:
+        return ("## KITTI 跟踪基准\n\n结果不可用；请先运行 "
+                "`python scripts/eval_kitti_tracking.py --workers 6`。")
+    n = len(report.get("sequences", []))
+    wall = report.get("wall_seconds")
+    wall_txt = f"，并行（6 workers）墙钟约 {wall:.0f} 秒" if isinstance(wall, (int, float)) else ""
+    return f"""## KITTI 跟踪基准（官方 TrackEval）
+
+在 **{n} 个 KITTI 训练序列**上，用官方 **TrackEval**（HOTA / CLEAR / Identity）评测 4 种关联策略，
+类别为 `car` 与 `pedestrian`，检测来自公开的 **Regionlets** 公共检测{wall_txt}。
+
+### 评测协议（先看这里）
+- **置信度映射**：Regionlets 原始分数是负的 SVM margin，经 `sigmoid` 映射为置信度；阈值设为 `high=init=0.10`、`low=0.03`（HSGG 默认的 0.35/0.50 不适用于 SVM margin）。
+- **无语义上下文**：KITTI 只提供边界框+类别，因此这里评测的是**几何+类别**的关联核心，而非完整的 HSGG 层次方法（属性/层次/关系为空）。
+- **无外观 ReID**：Kalman+ReID 使用现有语义上下文（此处为空），未使用额外训练的外观嵌入模型。
+- HOTA/DetA/AssA 为 19 个 IoU 阈值（0.05…0.95）上的均值；IDF1/MOTA 取阈值 0.5。
+
+### 解读
+1. **绝对分数偏低是预期内的**：DetA≈0.12（car）说明瓶颈在**检测质量**——Regionlets 公共检测噪声大、假阳性多，且保留了约 78% 的检测；MOTA 为很大的负值即 FP≫GT。这不是跟踪器 bug，而是「给定检测」协议下未做激进过滤、也无外观重识别的结果。**car 是可靠类别**；pedestrian 的 IDF1≈0.02，因其检测几乎被假阳性淹没（如 seq0000：13588 检测 vs 22 真值），参考价值低。
+2. **相对排名（有用的信号）**：`Kalman+ReID > Greedy ≈ Hungarian > Min-Cost Flow 全局`。运动预测（Kalman）最能维持身份一致（AssA、IDF1 最高）。
+3. **全局 MCF 在 KITTI 上反而最差——与 NAVQA 相反**：其「覆盖所有可进入检测 + 最大化整段链接相似度」的目标，在检测密集且噪声大时会**过度连接**、把不同物体合并成一条轨迹（身份切换增多）。NAVQA（every10 稀疏采样）上它能有益地补洞；KITTI 密集场景下则过连接，AssA 跌到约 0.25。
+4. **算力/可扩展性**：全局 MCF 比 Hungarian **慢约 6.4 倍**、**内存约 2.8 倍**（全局 LP/HiGHS 在长密集序列上扩展性差，如 seq0019 约 389 秒/1.6 GB）；逐帧方法（Hungarian/Greedy/Kalman）近似线性扩展。
+
+> 复现：`python scripts/eval_kitti_tracking.py --workers 6`；原始数据见 `data/kitti_tracking/trackeval/kitti_eval_report.json`。
+"""
+
 
 def _row_dict(row_value) -> dict | None:
     if row_value is None:
@@ -123,6 +222,18 @@ def _row_dict(row_value) -> dict | None:
 def build_demo(workspace: AnalysisWorkspace | None = None):
     workspace = workspace or AnalysisWorkspace(ROOT)
     registry = VideoSceneRegistry(workspace)
+    benchmark_path = ROOT / "processed" / "navqa_seq0" / "scene_bundle.json"
+    benchmark_session = DemoSession.load(benchmark_path) if benchmark_path.is_file() else None
+    benchmark_comparison_text = (
+        benchmark_session.summary.get("algorithm_comparison_text", "")
+        if benchmark_session and benchmark_session.bundle.get("algorithm_comparison")
+        else "CODa 全序列评测结果不可用；请先运行场景预处理。"
+    )
+    benchmark_comparison_table = _algorithm_comparison_frame(benchmark_session)
+    kitti_report = _kitti_report()
+    kitti_text = _kitti_text(kitti_report)
+    kitti_metrics_table = _kitti_metrics_frame(kitti_report)
+    kitti_runtime_table = _kitti_runtime_frame(kitti_report)
     videos = workspace.videos()
     if not videos:
         raise ValueError("没有可用视频，请先运行 python scripts/prepare_nextqa_demo.py。")
@@ -143,7 +254,8 @@ def build_demo(workspace: AnalysisWorkspace | None = None):
 
         with gr.Tabs(elem_id="workspace-tabs", overflow_behavior="wrap"):
             with gr.Tab("视频理解与演示", elem_id="video-workspace"):
-                analysis_panel = build_analysis_tab(workspace, video_picker, concurrency_id=queue_id)
+                analysis_panel = build_analysis_tab(workspace, video_picker, concurrency_id=queue_id,
+                                                    scene_registry=registry)
                 with gr.Group(elem_id="qa-workspace", elem_classes="surface-card"):
                     question_panel = build_question_panel(workspace, video_picker, analysis_panel, concurrency_id=queue_id)
             with gr.Tab("当前帧"):
@@ -196,11 +308,28 @@ def build_demo(workspace: AnalysisWorkspace | None = None):
                 ablation = gr.Dataframe(value=_ablation_frame(initial_scene.session), label="当前视频的关联消融",
                                         interactive=False, wrap=True)
                 neo4j = gr.Markdown(initial_scene.neo4j_text)
+            with gr.Tab("算法比较"):
+                algorithm_comparison_text = gr.Markdown(benchmark_comparison_text)
+                algorithm_comparison = gr.Dataframe(
+                    value=benchmark_comparison_table,
+                    label="CODa NAVQA seq0 全序列算法对比（固定评测集）",
+                    interactive=False,
+                    wrap=True,
+                )
+            with gr.Tab("KITTI 基准"):
+                gr.Markdown(kitti_text)
+                gr.Dataframe(value=kitti_metrics_table,
+                             label="KITTI 跟踪指标（21 序列合并，官方 TrackEval）",
+                             interactive=False, wrap=True)
+                gr.Dataframe(value=kitti_runtime_table,
+                             label="耗时与内存（按策略累计）",
+                             interactive=False, wrap=True)
 
         view_outputs = [info, frame_image, frame_graph, timeline, clip_graph, video_graph,
                         entity_table, relation_table, clip_text]
         scene_outputs = [scene_notice, frame_slider, play, show_boxes, show_parts, highlight, movie,
-                         whole_timeline, comparison, ablation, neo4j, query, kind, results, search_origin,
+                         whole_timeline, comparison, ablation, neo4j, algorithm_comparison_text,
+                         algorithm_comparison, query, kind, results, search_origin,
                          *label_buttons, *view_outputs]
         all_outputs = [*analysis_panel.selection_outputs, *scene_outputs, *question_panel.selection_outputs]
 
@@ -214,6 +343,7 @@ def build_demo(workspace: AnalysisWorkspace | None = None):
                     gr.update(value=scene.has_graph, interactive=scene.has_graph),
                     gr.update(value=False, interactive=scene.has_graph), [], scene.video_file(scene.has_graph),
                     scene.timeline_json(), scene.comparison, _ablation_frame(scene.session), scene.neo4j_text,
+                    benchmark_comparison_text, benchmark_comparison_table,
                     "", "全部", _table([], ENTITY_COLUMNS), "", *buttons,
                     *_pack(scene.view(0, show_boxes=scene.has_graph)), *question_panel.select_video(video_id))
 

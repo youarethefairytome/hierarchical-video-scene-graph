@@ -9,7 +9,7 @@ videos:
   scene_bundle: processed/nextqa_2535384528/scene_bundle.json
   scene_source_id: '49_2535384528'
   graph_frame_mapping: source_frame
-  scene_video_sha256: 264162f4ea50dadcd2b8e9d6c45f487d6e0f27cc4721aa2b34eea8ed4137ec1c
+  scene_video_sha256: e39109c8df743c367d5e0e4aa623ffd8af01c80dbd4af29179b9517f4911abba
 - id: navqa_seq0
   title: 移动镜头 · CODa 校园
   path: data/video/navqa_seq0_plain.mp4

@@ -72,6 +72,10 @@ python app/gradio_app.py
 
 页面采用左右双栏：左侧预览视频和事件证据，右侧阅读概括、实体与事件，数量概览随历史结果一起更新。API 设置和素材导入位于下方折叠区；调用记录与 JSON 下载放在「记录与导出」。
 
+### 关联算法对比
+
+新「算法比较」页使用固定的 CODa NAVQA seq0 全序列评测集（801 帧），独立于顶部当前预览视频；同一批 HSGG 帧分别运行 Hungarian、Greedy Matching、Min-Cost Flow 全局 和 Kalman + ReID，并展示评测帧数、检测数、观测数、轨迹规模、相对 Hungarian 的关联连接差异及重复运行耗时。「比较与 Neo4j」保留原来的关联消融和 Neo4j 导出信息。NExT-QA 展示片段目前只有 10 个 HSGG 采样帧，不用于主算法评测。CODa 结果没有人工身份标注，因此这些数值是描述性统计，不等价于 IDF1/HOTA，也不能用于声称身份准确率最高。整段耗时取当前设备重复运行 3 次的中位数。Kalman + ReID 使用已有的属性、层次和关系语义，不依赖额外训练的外观嵌入模型。检测数是全部 HSGG 检测，观测数（observations）是实际进入轨迹的观测：低分检测只用于找回已有轨迹、不能新建轨迹，故观测数通常小于检测数，平均轨迹长度按观测数计算。Min-Cost Flow 全局版（`min_cost_flow_global`）把整段序列建成一张流网络，用 scipy HiGHS 一次性求全局最优跨帧路径覆盖，允许跨多帧链接（间隔上限 `tracking.mcf_max_link_gap`），与逐帧 Hungarian 求解范围不同，关联差异率非零属正常；逐帧 `min_cost_flow` 仍保留供消融与单元测试。旧版结果 bundle 不包含比较数据，需重新构建场景后生成。
+
 在「模型与分析设置」中填写 API Base URL（或完整 `/chat/completions` 地址）、支持 Function Calling 的文本模型 ID 和 Key。分析只发送文本图数据；视频和画面用于人工对照。可在启动前配置环境变量：
 
 填写连接信息后点击「获取可用模型」，通过该地址的 `GET /models` 读取账号可见模型，随后在模型下拉框选择；也支持手动输入模型 ID。获取列表不调用模型、不创建分析记录；留空的 Key 使用 `VIDEO_LLM_API_KEY`。列表不保证所有模型支持工具调用，请选择支持 Function Calling 的文本模型。地址或 Key 改变后可重新获取；不提供模型列表的服务可直接手动填写。

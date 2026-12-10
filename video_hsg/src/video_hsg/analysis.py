@@ -116,6 +116,69 @@ def validate_result(value: dict, duration: float | None = None) -> dict:
     return value
 
 
+def rank_important_entities(entities: list[dict], bundle: dict | None = None) -> list[dict]:
+    tracks = {
+        track["track_id"]: track
+        for track in (bundle or {}).get("tracks", [])
+        if isinstance(track, dict) and isinstance(track.get("track_id"), str)
+    }
+    relation_counts = {}
+    for relation in (bundle or {}).get("temporal_relations", []):
+        if not isinstance(relation, dict):
+            continue
+        for track_id in {
+            relation.get("subject_track_id"),
+            relation.get("object_track_id"),
+        }:
+            if isinstance(track_id, str):
+                relation_counts[track_id] = relation_counts.get(track_id, 0) + 1
+
+    def integer(value):
+        if isinstance(value, bool):
+            return 0
+        try:
+            return max(0, int(value))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    def sort_key(entity):
+        track_ids = {
+            track_id
+            for track_id in entity.get("graph_node_ids", [])
+            if isinstance(track_id, str)
+        }
+        linked_tracks = [tracks[track_id] for track_id in track_ids if track_id in tracks]
+        observations = sum(
+            integer(track.get("observation_count", len(track.get("frame_ids", []))))
+            for track in linked_tracks
+        )
+        span = sum(
+            max(0, integer(track.get("end_frame")) - integer(track.get("start_frame")) + 1)
+            for track in linked_tracks
+        )
+        relations = sum(relation_counts.get(track_id, 0) for track_id in track_ids)
+        evidence = sorted({
+            float(value)
+            for value in entity.get("evidence_seconds", [])
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        })
+        name = entity.get("name", "")
+        entity_id = entity.get("id", "")
+        return (
+            -observations,
+            -span,
+            -relations,
+            -len(evidence),
+            evidence[0] if evidence else math.inf,
+            name.casefold(),
+            name,
+            entity_id.casefold(),
+            entity_id,
+        )
+
+    return sorted(entities, key=sort_key)
+
+
 def parse_result(content: str, duration: float | None = None) -> dict:
     content = content.lstrip("\ufeff").strip()
     if "DSML" in content or "<tool_call" in content or "<function_call" in content:

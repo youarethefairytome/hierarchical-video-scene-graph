@@ -4,15 +4,22 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 
 from video_hsg.graph.export_neo4j import export_neo4j
 from video_hsg.io.reader import load_frames
 from video_hsg.schemas import EntityTrack, FrameGraph
 from video_hsg.temporal.build import aggregate_relations, build_clips, extract_events
-from video_hsg.tracking.tracker import assign_parent_tracks, assign_relation_tracks, track_frames
+from video_hsg.tracking.tracker import (
+    ASSOCIATION_STRATEGIES,
+    assign_parent_tracks,
+    assign_relation_tracks,
+    track_frames,
+)
 from video_hsg.visualization.render import render_frame, render_frame_graph, render_timeline
 
 WEIGHT_KEYS = (
@@ -65,6 +72,13 @@ ABLATION_VARIANTS = (
     ("本文_层次上下文", None),
 )
 
+ASSOCIATION_METHODS = (
+    ("Hungarian + 层次上下文", "hungarian"),
+    ("Greedy Matching + 层次上下文", "greedy"),
+    ("Min-Cost Flow 全局 + 层次上下文", "min_cost_flow_global"),
+    ("Kalman + ReID + Hungarian", "kalman_reid"),
+)
+
 
 def _round_box(box: list[float]) -> list[float]:
     return [round(float(value), 2) for value in box]
@@ -110,6 +124,54 @@ def _comparison_text(rows: list[dict]) -> str:
     else:
         text += "这组代理指标没有显示本文方法全面优于 IoU，权重仍然放在配置文件里，可以继续调。"
     return text
+
+
+def _algorithm_comparison_text(rows: list[dict]) -> str:
+    if not rows:
+        return "算法对比尚未运行。"
+    agreement = next(
+        (row for row in rows if row.get("strategy") == "hungarian"),
+        None,
+    )
+    agreement_text = ""
+    if agreement is not None:
+        identical = [
+            row["algorithm"]
+            for row in rows
+            if row.get("strategy") != "hungarian" and row.get("link_disagreement_percent", 0) == 0
+        ]
+        if identical:
+            agreement_text = (
+                f"本数据中，{'、'.join(identical)} 与 Hungarian 得到相同的跨帧关联；"
+                "这表示当前样本没有体现这些求解策略的差异，不代表它们在复杂场景中等价。"
+            )
+    return (
+        f"**实测范围：{rows[0]['evaluated_frames']} 帧，"
+        f"{rows[0]['detection_count']} 个 HSGG 检测。**"
+        f"{agreement_text}"
+        "检测数是全部 HSGG 检测；观测数（observations）是实际进入轨迹的观测，"
+        "低分检测只用于找回已有轨迹、不能新建轨迹，因此观测数通常小于检测数，平均轨迹长度按观测数计算。"
+        "下表是轨迹规模、接受匹配和相对 Hungarian 的关联差异等描述性指标；"
+        "该数据没有人工身份标注，因此不能据此计算 IDF1/HOTA 或判断身份准确率，也不宣称某算法精度最高。"
+        "Min-Cost Flow 全局版把整段序列建成一张流网络一次性求全局最优跨帧路径覆盖（允许跨多帧链接），"
+        "与逐帧 Hungarian 是不同求解范围，因此关联差异率非零属正常。"
+        "耗时为整段数据重复运行 3 次的中位数，仅代表当前设备。"
+        "Kalman + ReID 版本以现有 HSGG 属性、层次和关系上下文作语义再识别，未使用额外训练的外观嵌入模型。"
+    )
+
+
+def _association_links(tracks: list[EntityTrack]) -> set[tuple[tuple[int, int], tuple[int, int]]]:
+    links = set()
+    for track in tracks:
+        observations = sorted(track.observations, key=lambda obs: (obs.frame_id, obs.local_index))
+        for previous, current in zip(observations, observations[1:]):
+            links.add(
+                (
+                    (int(previous.frame_id), int(previous.local_index)),
+                    (int(current.frame_id), int(current.local_index)),
+                )
+            )
+    return links
 
 
 def _serialize_track(track: EntityTrack, source_map: dict[int, int]) -> dict:
@@ -191,6 +253,53 @@ def _run_ablation(frames, tracking_cfg: dict) -> tuple[list[EntityTrack], dict, 
     return ours_tracks, ours_stats, rows
 
 
+def _run_algorithm_comparison(frames, tracking_cfg: dict, runtime_repeats: int = 3) -> list[dict]:
+    if runtime_repeats < 1:
+        raise ValueError("runtime_repeats must be at least 1")
+    rows = []
+    baseline_links: set[tuple[tuple[int, int], tuple[int, int]]] | None = None
+    for label, strategy in ASSOCIATION_METHODS:
+        if strategy not in ASSOCIATION_STRATEGIES:
+            raise ValueError(f"Unknown association strategy in comparison: {strategy}")
+        print(f"algorithm comparison {strategy}", flush=True)
+        elapsed_runs = []
+        row = None
+        links = None
+        for repeat in range(runtime_repeats):
+            started = time.perf_counter()
+            tracks, stats = track_frames(frames, tracking_cfg, strategy=strategy)
+            elapsed_runs.append(time.perf_counter() - started)
+            current_links = _association_links(tracks)
+            if links is not None and current_links != links:
+                raise RuntimeError(f"{strategy} produced different associations across identical benchmark runs")
+            links = current_links
+            if row is None:
+                row = _metrics(tracks, stats)
+        if row is None or links is None:
+            raise RuntimeError(f"{strategy} did not produce benchmark results")
+        if strategy == "hungarian":
+            baseline_links = links
+        row["algorithm"] = label
+        row["strategy"] = strategy
+        row["evaluated_frames"] = len(frames)
+        row["detection_count"] = sum(len(frame.entities) for frame in frames)
+        row["runtime_repeats"] = runtime_repeats
+        row["runtime_median_seconds"] = round(median(elapsed_runs), 3)
+        row["_association_links"] = links
+        rows.append(row)
+
+    if baseline_links is None:
+        raise RuntimeError("Hungarian baseline was not included in the algorithm comparison")
+    for row in rows:
+        links = row.pop("_association_links")
+        union = baseline_links | links
+        differences = baseline_links.symmetric_difference(links)
+        row["link_disagreements"] = len(differences)
+        row["link_disagreement_percent"] = round(len(differences) / len(union) * 100, 1) if union else 0.0
+
+    return rows
+
+
 def _dump(path: Path, payload):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:
@@ -229,10 +338,12 @@ def build_scene(config: dict, max_frames: int | None = None, ablation: bool = Tr
     print(f"frames {len(frames)}", flush=True)
 
     if ablation:
+        algorithm_rows = _run_algorithm_comparison(frames, config["tracking"])
         tracks, match_stats, ablation_rows = _run_ablation(frames, config["tracking"])
     else:
         tracks, match_stats = track_frames(frames, config["tracking"], progress=True)
         ablation_rows = []
+        algorithm_rows = []
     assign_parent_tracks(frames, tracks)
     assign_relation_tracks(frames)
 
@@ -263,6 +374,7 @@ def build_scene(config: dict, max_frames: int | None = None, ablation: bool = Tr
         "warnings": warnings[:20],
         "relation_name_mismatches": mismatches,
         "comparison": _comparison_text(ablation_rows),
+        "algorithm_comparison_text": _algorithm_comparison_text(algorithm_rows),
     }
     video_graph = {
         "scene_id": scene_dir.name,
@@ -295,6 +407,7 @@ def build_scene(config: dict, max_frames: int | None = None, ablation: bool = Tr
         },
         "summary": summary,
         "ablation": ablation_rows,
+        "algorithm_comparison": algorithm_rows,
         "frames": [_serialize_frame(frame) for frame in frames],
         "tracks": [_serialize_track(track, source_map) for track in tracks],
         "temporal_relations": relations,
@@ -307,6 +420,7 @@ def build_scene(config: dict, max_frames: int | None = None, ablation: bool = Tr
         _dump(output_dir / "scene_bundle.json", bundle)
         _dump(output_dir / "summary.json", {"meta": bundle["meta"], "summary": summary})
         _dump(output_dir / "ablation.json", ablation_rows)
+        _dump(output_dir / "algorithm_comparison.json", algorithm_rows)
         _dump(output_dir / "frames.json", bundle["frames"])
         _dump(output_dir / "tracks.json", bundle["tracks"])
         _dump(output_dir / "temporal_relations.json", relations)

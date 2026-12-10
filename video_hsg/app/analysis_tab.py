@@ -12,11 +12,18 @@ import cv2
 import gradio as gr
 import pandas as pd
 
-from video_hsg.analysis import AnalysisWorkspace, DEFAULT_PROMPT, ModelCatalogError, list_models
+from video_hsg.analysis import (
+    AnalysisWorkspace,
+    DEFAULT_PROMPT,
+    ModelCatalogError,
+    list_models,
+    rank_important_entities,
+)
 from video_hsg.connection_settings import save_connection_environment
+from video_hsg.video_workspace import VideoSceneRegistry
 from ui_theme import EMPTY_RESULT, panel_heading, result_metrics, video_details
 
-ENTITY_COLUMNS = ["实体 ID", "名称", "类别", "图中属性与重要性", "证据时间（秒）", "图节点引用"]
+ENTITY_COLUMNS = ["排名", "实体 ID", "名称", "类别", "图中属性与重要性", "证据时间（秒）", "图节点引用"]
 EVENT_COLUMNS = ["开始（秒）", "结束（秒）", "涉及实体", "事件描述", "图证据引用"]
 
 
@@ -53,8 +60,10 @@ class AnalysisPanel:
     selected_run: object
 
 
-def build_analysis_tab(workspace: AnalysisWorkspace, video_picker=None, *, concurrency_id="analysis"):
+def build_analysis_tab(workspace: AnalysisWorkspace, video_picker=None, *, concurrency_id="analysis",
+                       scene_registry=None):
     standalone = video_picker is None
+    scene_registry = scene_registry or VideoSceneRegistry(workspace)
     def video_choices():
         return [(v["title"], v["id"]) for v in workspace.videos()]
 
@@ -72,13 +81,17 @@ def build_analysis_tab(workspace: AnalysisWorkspace, video_picker=None, *, concu
             return ("", pd.DataFrame(columns=ENTITY_COLUMNS), pd.DataFrame(columns=EVENT_COLUMNS),
                     "", {}, None, "", None, result_metrics(None, 0), gr.update(visible=True), [])
         result = record["result"]
-        entities = [[e["id"], e["name"], e["category"], e["description"],
-                     ", ".join(str(t) for t in e["evidence_seconds"]), ", ".join(e.get("graph_node_ids", []))] for e in result["entities"]]
+        scene = scene_registry.get(record["video"]["id"])
+        bundle = scene.session.bundle if scene.session else None
+        ranked_entities = rank_important_entities(result["entities"], bundle)
+        entities = [[rank, e["id"], e["name"], e["category"], e["description"],
+                     ", ".join(str(t) for t in e["evidence_seconds"]), ", ".join(e.get("graph_node_ids", []))]
+                    for rank, e in enumerate(ranked_entities, start=1)]
         events = [[e["start_seconds"], e["end_seconds"], ", ".join(e["entity_ids"]), e["description"], ", ".join(e.get("graph_evidence", []))] for e in result["events"]]
         origin = ("场景图检索分析" if record["request"].get("input_mode") == "scene_graph_tools" else "旧版画面分析，仅供历史回放") if record["origin"] == "api" else "外部导入（未验证模型来源）"
         evidence = record.get("evidence") or []
         saved_time = datetime.fromisoformat(record["created_at"]).astimezone(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M:%S")
-        meta = f"来源：{origin} | 保存时间：{saved_time}（北京时间） | 模型：{record['request'].get('model', '未记录')} | 图检索记录：{len(evidence) if record["request"].get("input_mode") == "scene_graph_tools" else 0} 条"
+        meta = f"来源：{origin} | 保存时间：{saved_time}（北京时间） | 模型：{record['request'].get('model', '未记录')} | 图检索记录：{len(evidence) if record['request'].get('input_mode') == 'scene_graph_tools' else 0} 条"
         if record.get("usage"):
             meta += f" | 用量：{record['usage']}"
         if record["request"].get("reused_graph_trace_from"):
@@ -127,6 +140,7 @@ def build_analysis_tab(workspace: AnalysisWorkspace, video_picker=None, *, concu
                     with gr.Accordion("证据范围与不确定性", open=False, elem_classes="quiet-accordion"):
                         limitations = gr.Markdown(value=display[3], elem_classes="helper-text")
                 with gr.Tab("重要实体"):
+                    gr.Markdown("确定性排序：轨迹观测数 → 时间跨度 → 关系连接数 → 证据数量；同分时按最早证据时间、名称和实体 ID 排序。", elem_classes="helper-text")
                     entities = gr.Dataframe(value=display[1], interactive=False, wrap=True, label="重要实体",
                                             show_label=False, max_height=400, elem_classes="result-table")
                 with gr.Tab("实体事件"):

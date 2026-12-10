@@ -55,6 +55,12 @@ class GlobalVideoUITest(unittest.TestCase):
                 self.assertTrue(all(g["video_id"] == "processed" and g["nodes"] for g in graphs(processed)))
                 videos = [v for c, v in processed if c["type"] == "video"]
                 self.assertTrue(all("processed.mp4" in str(v) for v in videos))
+                algorithm_table = value(processed, "CODa NAVQA seq0 全序列算法对比（固定评测集）")
+                self.assertEqual(algorithm_table["data"][0][0], "Hungarian + 层次上下文")
+                tab_labels = [c["props"].get("label") for c, _ in processed]
+                self.assertIn("当前视频的关联消融", tab_labels)
+                self.assertIn("CODa NAVQA seq0 全序列算法对比（固定评测集）", tab_labels)
+                self.assertEqual(algorithm_table["data"][0][1], 801)
                 self.assertTrue(client.predict("processed", "fixture_object", "实体", api_name="/do_search")["data"])
 
                 nodes = client.predict("processed", "", "entity", 1, api_name="/browse_video_nodes")
@@ -84,6 +90,10 @@ class GlobalVideoUITest(unittest.TestCase):
                 self.assertIsNone(value(pending, "历史记录")["value"])
                 self.assertEqual(value(pending, "查询结果（点击一行跳到起始帧）")["data"], [])
                 self.assertEqual(value(pending, "当前视频的关联消融")["data"], [])
+                self.assertEqual(
+                    value(pending, "CODa NAVQA seq0 全序列算法对比（固定评测集）")["data"][0][1],
+                    801,
+                )
                 self.assertEqual(value(pending, "当前视频问答"), [])
                 self.assertEqual(value(pending, "全视频节点列表（点击一行查看详情）")["data"], [])
                 self.assertEqual(value(pending, "节点属性、部件及相邻关系"), {})

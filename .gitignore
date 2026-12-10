@@ -32,3 +32,7 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+
+# IDE 配置
+.idea/
+.vscode/

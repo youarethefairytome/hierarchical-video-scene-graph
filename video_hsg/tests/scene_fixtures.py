@@ -36,6 +36,11 @@ def scene_workspace(root: Path):
                 "summary": {"frame_count": 12, "tracks": 1, "event_count": 0, "clip_count": 1,
                             "top_labels": [["fixture_object", 12]], "comparison": "fixture comparison"},
                 "ablation": [{"method": "fixture method", "tracks": 1}],
+                "algorithm_comparison": [{
+                    "algorithm": "Hungarian + 层次上下文", "strategy": "hungarian", "proxy_score": 90.0,
+                    "tracks": 1, "confirmed_ratio": 1.0, "mean_length": 12.0, "singleton_ratio": 0.0,
+                    "accepted_matches": 11, "mean_total": 0.9, "runtime_seconds": 0.01,
+                }],
             }
             bundle_path = folder / "scene_bundle.json"
             bundle_path.write_text(json.dumps(bundle), encoding="utf-8")

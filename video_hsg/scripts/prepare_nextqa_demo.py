@@ -23,10 +23,32 @@ URL = f"https://huggingface.co/datasets/shuzhig/nextgqa/resolve/main/videos/{VID
 SOURCE_SHA256 = "dfe05eb2d7d4509d257d141f676b4103790abb87cdc4afe2512aa7f4ea00272e"
 
 
+def find_extracted_scene(repository_root: Path) -> Path | None:
+    data_roots = [repository_root / "HSGG_NEXTQA_JSON"]
+    data_roots.extend(
+        folder / "HSGG_NEXTQA_JSON"
+        for folder in sorted(repository_root.iterdir())
+        if folder.is_dir()
+    )
+    scene_paths = (Path(SCENE), Path("hsgg_every30_outputs") / SCENE)
+    for data_root in data_roots:
+        for relative_path in scene_paths:
+            candidate = data_root / relative_path
+            if candidate.is_dir():
+                return candidate
+    return None
+
+
 def main():
     archive = ROOT.parent / "HSGG_NEXTQA_JSON" / "hsgg_every30_outputs.tar.gz"
+    extracted = ROOT.parent / "HSGG_NEXTQA_JSON"
+    scene_dir = extracted / SCENE
     if not archive.is_file():
-        raise FileNotFoundError(f"请先放置已有 HSGG 结果包：{archive}")
+        scene_dir = find_extracted_scene(ROOT.parent)
+        if scene_dir is None:
+            raise FileNotFoundError(
+                f"请放置已有 HSGG 结果包：{archive}，或解压场景目录：{extracted / SCENE}"
+            )
     media = ROOT / "data" / "video"
     media.mkdir(parents=True, exist_ok=True)
     source = media / f"nextqa_{VIDEO_ID}_source.mp4"
@@ -55,20 +77,21 @@ def main():
     if video_info(display)["frames"] != 300:
         raise ValueError("展示片段应为原视频前 300 帧。")
     # 仅解出指定场景；原始包和 JSON 内容保持不变。
-    extracted = ROOT.parent / "HSGG_NEXTQA_JSON"
-    with tarfile.open(archive) as handle:
-        for member in handle:
-            if not member.isfile() or not member.name.startswith(SCENE + "/"):
-                continue
-            destination = extracted.joinpath(*PurePosixPath(member.name).parts).resolve()
-            if not destination.is_relative_to(extracted.resolve()):
-                raise ValueError("结果包路径越界。")
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            with handle.extractfile(member) as content:
-                destination.write_bytes(content.read())
+    if archive.is_file():
+        with tarfile.open(archive) as handle:
+            for member in handle:
+                if not member.isfile() or not member.name.startswith(SCENE + "/"):
+                    continue
+                destination = extracted.joinpath(*PurePosixPath(member.name).parts).resolve()
+                if not destination.is_relative_to(extracted.resolve()):
+                    raise ValueError("结果包路径越界。")
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with handle.extractfile(member) as content:
+                    destination.write_bytes(content.read())
+        scene_dir = extracted / SCENE
     config = load_config()
     output = ROOT / "processed" / f"nextqa_{VIDEO_ID}"
-    config["paths"].update(scene_dir=str(extracted / SCENE), output_dir=str(output), rgb_root="")
+    config["paths"].update(scene_dir=str(scene_dir), output_dir=str(output), rgb_root="")
     config["image"] = {"width": 640, "height": 480}
     config["clip"].update(sampled_frames_per_clip=5, overlap=2)
     # 已有结果每 30 原始帧采样；0..270 均位于展示的 0..299 帧内。

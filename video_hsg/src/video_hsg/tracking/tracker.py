@@ -1,7 +1,7 @@
 """跨帧实体关联。
 
-V1 使用 IoU、中心、尺度、类别，加上属性、层次和关系邻域。
-分配用匈牙利算法。轨迹状态是 tentative / confirmed / lost / removed。
+默认 V1 使用 IoU、中心、尺度、类别，加上属性、层次和关系邻域，分配用匈牙利算法。
+也支持贪心、最小费用流和卡尔曼运动预测实验。轨迹状态是 tentative / confirmed / lost / removed。
 高分检测先匹配，低分检测只用来找回已有轨迹，这是 ByteTrack 的两阶段。
 被移除的已确认轨迹可以在短间隔后恢复，这是 OC-SORT 式的观测恢复。
 """
@@ -9,6 +9,7 @@ V1 使用 IoU、中心、尺度、类别，加上属性、层次和关系邻域�
 from __future__ import annotations
 
 from collections import defaultdict
+from collections import deque
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -17,6 +18,7 @@ from video_hsg.schemas import EntityTrack, FrameEntity, FrameGraph, Observation
 from video_hsg.tracking.geometry import pairwise_center, pairwise_iou, pairwise_size
 
 COMPONENT_KEYS = ("iou", "center", "size", "label", "attribute", "hierarchy", "relation")
+ASSOCIATION_STRATEGIES = ("hungarian", "greedy", "min_cost_flow", "kalman_reid", "min_cost_flow_global")
 
 
 def jaccard(left, right) -> float:
@@ -41,7 +43,13 @@ def hierarchy_similarity(track: EntityTrack, entity: FrameEntity) -> float:
     return sum(parts) / len(parts)
 
 
-def score_matrices(tracks: list[EntityTrack], entities: list[FrameEntity], frame: FrameGraph, cfg: dict):
+def score_matrices(
+    tracks: list[EntityTrack],
+    entities: list[FrameEntity],
+    frame: FrameGraph,
+    cfg: dict,
+    predicted_boxes: list[list[float]] | None = None,
+):
     count_t = len(tracks)
     count_e = len(entities)
     scores = np.zeros((count_t, count_e), dtype=np.float32)
@@ -49,65 +57,252 @@ def score_matrices(tracks: list[EntityTrack], entities: list[FrameEntity], frame
     if count_t == 0 or count_e == 0:
         return scores, components
 
-    boxes_t = np.asarray([track.observations[-1].bbox for track in tracks], dtype=np.float32)
+    if predicted_boxes is not None and len(predicted_boxes) != count_t:
+        raise ValueError("predicted_boxes must contain one box per track")
+    boxes_t = np.asarray(
+        predicted_boxes if predicted_boxes is not None else [track.observations[-1].bbox for track in tracks],
+        dtype=np.float32,
+    )
     boxes_e = np.asarray([entity.bbox for entity in entities], dtype=np.float32)
     iou = pairwise_iou(boxes_t, boxes_e)
     distance, center = pairwise_center(boxes_t, boxes_e, frame.width, frame.height, cfg["center_sigma"])
     size = pairwise_size(boxes_t, boxes_e)
 
-    use_attr = float(cfg["weight_attribute"]) > 0
-    use_hier = float(cfg["weight_hierarchy"]) > 0
-    use_rel = float(cfg["weight_relation"]) > 0
+    w_iou = float(cfg["weight_iou"])
+    w_center = float(cfg["weight_center"])
+    w_size = float(cfg["weight_size"])
+    w_label = float(cfg["weight_label"])
+    w_attr = float(cfg["weight_attribute"])
+    w_hier = float(cfg["weight_hierarchy"])
+    w_rel = float(cfg["weight_relation"])
     center_gate = float(cfg["center_gate"])
     min_iou = float(cfg["min_iou_gate"])
 
-    for i, track in enumerate(tracks):
-        for j, entity in enumerate(entities):
-            if track.canonical_label != entity.canonical_label:
-                continue
-            if distance[i, j] >= center_gate and iou[i, j] < min_iou:
-                continue
-            attr = jaccard(track.recent_attr_tokens, entity.attr_tokens) if use_attr else 0.0
-            hier = hierarchy_similarity(track, entity) if use_hier else 0.0
-            rel = jaccard(track.relation_signature, entity.relation_signature) if use_rel else 0.0
-            total = (
-                float(cfg["weight_iou"]) * float(iou[i, j])
-                + float(cfg["weight_center"]) * float(center[i, j])
-                + float(cfg["weight_size"]) * float(size[i, j])
-                + float(cfg["weight_label"]) * 1.0
-                + float(cfg["weight_attribute"]) * attr
-                + float(cfg["weight_hierarchy"]) * hier
-                + float(cfg["weight_relation"]) * rel
-            )
-            scores[i, j] = total
-            components["iou"][i, j] = iou[i, j]
-            components["center"][i, j] = center[i, j]
-            components["size"][i, j] = size[i, j]
-            components["label"][i, j] = 1.0
-            components["attribute"][i, j] = attr
-            components["hierarchy"][i, j] = hier
-            components["relation"][i, j] = rel
+    # Version vectorisée (mêmes formules, somme en float64 puis cast float32 comme l'original).
+    labels_t = np.array([track.canonical_label for track in tracks], dtype=object)
+    labels_e = np.array([entity.canonical_label for entity in entities], dtype=object)
+    label_match = labels_t[:, None] == labels_e[None, :]
+    valid = label_match & ((distance < center_gate) | (iou >= min_iou))
+
+    iou64 = iou.astype(np.float64)
+    center64 = center.astype(np.float64)
+    size64 = size.astype(np.float64)
+    attr = np.zeros((count_t, count_e), dtype=np.float64)
+    hier = np.zeros((count_t, count_e), dtype=np.float64)
+    rel = np.zeros((count_t, count_e), dtype=np.float64)
+    use_attr = w_attr > 0
+    use_hier = w_hier > 0
+    use_rel = w_rel > 0
+    if use_attr or use_hier or use_rel:
+        has_semantic = any(
+            t.recent_attr_tokens or t.relation_signature or t.parent_canonical or t.child_canonicals
+            for t in tracks
+        ) or any(
+            e.attr_tokens or e.relation_signature or e.parent_canonical or e.child_canonicals
+            for e in entities
+        )
+        if has_semantic:
+            vi, vj = np.where(valid)
+            for i, j in zip(vi.tolist(), vj.tolist()):
+                track = tracks[i]
+                entity = entities[j]
+                if use_attr:
+                    attr[i, j] = jaccard(track.recent_attr_tokens, entity.attr_tokens)
+                if use_hier:
+                    hier[i, j] = hierarchy_similarity(track, entity)
+                if use_rel:
+                    rel[i, j] = jaccard(track.relation_signature, entity.relation_signature)
+
+    total = (
+        w_iou * iou64
+        + w_center * center64
+        + w_size * size64
+        + w_label * label_match.astype(np.float64)
+        + w_attr * attr
+        + w_hier * hier
+        + w_rel * rel
+    )
+    validf = valid.astype(np.float64)
+    scores = (total * validf).astype(np.float32)
+    components["iou"] = (iou64 * validf).astype(np.float32)
+    components["center"] = (center64 * validf).astype(np.float32)
+    components["size"] = (size64 * validf).astype(np.float32)
+    components["label"] = valid.astype(np.float32)
+    components["attribute"] = (attr * validf).astype(np.float32)
+    components["hierarchy"] = (hier * validf).astype(np.float32)
+    components["relation"] = (rel * validf).astype(np.float32)
     return scores, components
 
 
-def associate(tracks: list[EntityTrack], entities: list[FrameEntity], frame: FrameGraph, cfg: dict):
-    if not tracks or not entities:
-        return []
-    scores, components = score_matrices(tracks, entities, frame, cfg)
-    threshold = float(cfg["match_threshold"])
+def _greedy_pairs(scores: np.ndarray, threshold: float) -> list[tuple[int, int]]:
+    candidates = [
+        (float(scores[row, col]), row, col)
+        for row, col in zip(*np.where(scores >= threshold))
+    ]
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    used_rows: set[int] = set()
+    used_cols: set[int] = set()
+    pairs = []
+    for _score, row, col in candidates:
+        if row in used_rows or col in used_cols:
+            continue
+        used_rows.add(row)
+        used_cols.add(col)
+        pairs.append((row, col))
+    return pairs
+
+
+def _add_flow_edge(graph: list[list[list[float | int]]], start: int, end: int, cost: float):
+    forward: list[float | int] = [end, len(graph[end]), 1, cost]
+    reverse: list[float | int] = [start, len(graph[start]), 0, -cost]
+    graph[start].append(forward)
+    graph[end].append(reverse)
+    return forward
+
+
+def _min_cost_flow_pairs(scores: np.ndarray, threshold: float) -> list[tuple[int, int]]:
+    track_count, entity_count = scores.shape
+    source = 0
+    first_track = 1
+    first_entity = first_track + track_count
+    sink = first_entity + entity_count
+    graph: list[list[list[float | int]]] = [[] for _ in range(sink + 1)]
+
+    for row in range(track_count):
+        _add_flow_edge(graph, source, first_track + row, 0.0)
+    for col in range(entity_count):
+        _add_flow_edge(graph, first_entity + col, sink, 0.0)
+
+    match_edges = []
+    for row in range(track_count):
+        for col in range(entity_count):
+            score = float(scores[row, col])
+            if score >= threshold:
+                edge = _add_flow_edge(graph, first_track + row, first_entity + col, -score)
+                match_edges.append((row, col, edge))
+
+    while True:
+        distances = [float("inf")] * len(graph)
+        previous: list[tuple[int, int] | None] = [None] * len(graph)
+        queued = [False] * len(graph)
+        distances[source] = 0.0
+        queue = deque([source])
+        queued[source] = True
+
+        while queue:
+            node = queue.popleft()
+            queued[node] = False
+            for edge_index, edge in enumerate(graph[node]):
+                target, _reverse_index, capacity, cost = edge
+                if int(capacity) <= 0:
+                    continue
+                next_distance = distances[node] + float(cost)
+                if next_distance >= distances[int(target)] - 1e-12:
+                    continue
+                distances[int(target)] = next_distance
+                previous[int(target)] = (node, edge_index)
+                if not queued[int(target)]:
+                    queue.append(int(target))
+                    queued[int(target)] = True
+
+        if previous[sink] is None:
+            break
+        node = sink
+        while node != source:
+            parent, edge_index = previous[node]
+            edge = graph[parent][edge_index]
+            reverse_index = int(edge[1])
+            edge[2] = int(edge[2]) - 1
+            graph[node][reverse_index][2] = int(graph[node][reverse_index][2]) + 1
+            node = parent
+
+    return [(row, col) for row, col, edge in match_edges if int(edge[2]) == 0]
+
+
+def _association_pairs(scores: np.ndarray, threshold: float, strategy: str) -> list[tuple[int, int]]:
+    if strategy == "greedy":
+        return _greedy_pairs(scores, threshold)
+    if strategy == "min_cost_flow":
+        return _min_cost_flow_pairs(scores, threshold)
+    if strategy not in ("hungarian", "kalman_reid"):
+        raise ValueError(f"Unknown association strategy: {strategy}")
+
     cost = np.full(scores.shape, 1e3, dtype=np.float64)
     valid = scores >= threshold
     cost[valid] = 1.0 - scores[valid]
     if not np.any(valid):
         return []
     rows, cols = linear_sum_assignment(cost)
+    return [
+        (int(row), int(col))
+        for row, col in zip(rows, cols)
+        if scores[row, col] >= threshold
+    ]
+
+
+def associate(
+    tracks: list[EntityTrack],
+    entities: list[FrameEntity],
+    frame: FrameGraph,
+    cfg: dict,
+    strategy: str = "hungarian",
+    predicted_boxes: list[list[float]] | None = None,
+):
+    if not tracks or not entities:
+        return []
+    scores, components = score_matrices(tracks, entities, frame, cfg, predicted_boxes)
+    threshold = float(cfg["match_threshold"])
     matches = []
-    for row, col in zip(rows, cols):
-        if scores[row, col] < threshold:
-            continue
+    solver = "hungarian" if strategy == "kalman_reid" else strategy
+    for row, col in _association_pairs(scores, threshold, solver):
         comps = {key: float(components[key][row, col]) for key in COMPONENT_KEYS}
         matches.append((int(row), int(col), float(scores[row, col]), comps))
     return matches
+
+
+def _bbox_measurement(bbox: list[float]) -> np.ndarray:
+    x1, y1, x2, y2 = (float(value) for value in bbox)
+    return np.asarray([(x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1], dtype=np.float64)
+
+
+def _measurement_bbox(measurement: np.ndarray) -> list[float]:
+    center_x, center_y, width, height = measurement
+    return [
+        float(center_x - width / 2),
+        float(center_y - height / 2),
+        float(center_x + width / 2),
+        float(center_y + height / 2),
+    ]
+
+
+def _kalman_initialize(bbox: list[float], frame_id: int):
+    mean = np.zeros(8, dtype=np.float64)
+    mean[:4] = _bbox_measurement(bbox)
+    covariance = np.diag([25.0, 25.0, 25.0, 25.0, 100.0, 100.0, 100.0, 100.0])
+    return mean, covariance, frame_id
+
+
+def _kalman_predict(mean: np.ndarray, covariance: np.ndarray, delta: int):
+    transition = np.eye(8, dtype=np.float64)
+    transition[:4, 4:] = np.eye(4, dtype=np.float64) * delta
+    process_noise = np.diag([4.0, 4.0, 4.0, 4.0, 16.0, 16.0, 16.0, 16.0]) * delta
+    return transition @ mean, transition @ covariance @ transition.T + process_noise
+
+
+def _kalman_update(state, bbox: list[float], frame_id: int):
+    mean, covariance, last_frame = state
+    if frame_id > last_frame:
+        mean, covariance = _kalman_predict(mean, covariance, frame_id - last_frame)
+    observation = np.zeros((4, 8), dtype=np.float64)
+    observation[:, :4] = np.eye(4, dtype=np.float64)
+    measurement_noise = np.eye(4, dtype=np.float64) * 25.0
+    innovation_covariance = observation @ covariance @ observation.T + measurement_noise
+    gain = np.linalg.solve(innovation_covariance, observation @ covariance).T
+    innovation = _bbox_measurement(bbox) - observation @ mean
+    mean = mean + gain @ innovation
+    residual = np.eye(8, dtype=np.float64) - gain @ observation
+    covariance = residual @ covariance @ residual.T + gain @ measurement_noise @ gain.T
+    return mean, covariance, frame_id
 
 
 def _update_track(track: EntityTrack, entity: FrameEntity, match_score: float | None, min_hits: int):
@@ -168,7 +363,14 @@ def _mark_missed(track: EntityTrack, cfg: dict):
         track.status = "removed"
 
 
-def _revive(tracks: list[EntityTrack], entities: list[FrameEntity], frame: FrameGraph, cfg: dict):
+def _revive(
+    tracks: list[EntityTrack],
+    entities: list[FrameEntity],
+    frame: FrameGraph,
+    cfg: dict,
+    strategy: str,
+    predicted_by_track: dict[str, list[float]],
+):
     gap = int(cfg["revive_max_gap"])
     if gap <= 0 or not entities:
         return []
@@ -184,7 +386,12 @@ def _revive(tracks: list[EntityTrack], entities: list[FrameEntity], frame: Frame
         return []
     revived_cfg = dict(cfg)
     revived_cfg["match_threshold"] = float(cfg["revive_min_score"])
-    matches = associate(candidates, entities, frame, revived_cfg)
+    predicted = (
+        [predicted_by_track[track.track_id] for track in candidates]
+        if strategy == "kalman_reid"
+        else None
+    )
+    matches = associate(candidates, entities, frame, revived_cfg, strategy, predicted)
     return [(candidates[ti], entities[ei], total, comps) for ti, ei, total, comps in matches]
 
 
@@ -203,7 +410,18 @@ def _finish_stats(stats: dict) -> dict:
     return finished
 
 
-def track_frames(frames: list[FrameGraph], cfg: dict, progress: bool = False):
+def track_frames(
+    frames: list[FrameGraph],
+    cfg: dict,
+    progress: bool = False,
+    strategy: str = "hungarian",
+):
+    if strategy not in ASSOCIATION_STRATEGIES:
+        raise ValueError(f"Unknown association strategy: {strategy}")
+    if strategy == "min_cost_flow_global":
+        from video_hsg.tracking.global_mcf import track_frames_global_mcf
+
+        return track_frames_global_mcf(frames, cfg, progress)
     for frame in frames:
         for entity in frame.entities:
             entity.track_id = None
@@ -215,36 +433,87 @@ def track_frames(frames: list[FrameGraph], cfg: dict, progress: bool = False):
     low_th = float(cfg["low_score_threshold"])
     init_th = float(cfg["init_score_threshold"])
     stats = defaultdict(float)
+    kalman_states = {}
 
     for frame in frames:
         if progress and frame.frame_id % 200 == 0:
             print(f"  tracking frame {frame.frame_id}/{len(frames)}", flush=True)
         active = [track for track in tracks if track.status in ("tentative", "confirmed", "lost")]
+        predicted_by_track = {}
+        if strategy == "kalman_reid":
+            revive_gap = int(cfg["revive_max_gap"])
+            revive_candidates = [
+                track
+                for track in tracks
+                if track.status == "removed"
+                and track.hits >= min_hits
+                and 0 < frame.frame_id - track.end_frame <= revive_gap
+            ]
+            prediction_tracks = active + revive_candidates
+            prediction_ids = {track.track_id for track in prediction_tracks}
+            for track_id in list(kalman_states):
+                if track_id not in prediction_ids:
+                    del kalman_states[track_id]
+            for track in prediction_tracks:
+                state = kalman_states.get(track.track_id)
+                if state is None:
+                    continue
+                mean, covariance, last_frame = state
+                delta = max(frame.frame_id - last_frame, 1)
+                mean, covariance = _kalman_predict(mean, covariance, delta)
+                kalman_states[track.track_id] = (mean, covariance, frame.frame_id)
+                predicted_by_track[track.track_id] = _measurement_bbox(mean[:4])
         high = [entity for entity in frame.entities if entity.score >= high_th]
         low = [entity for entity in frame.entities if low_th <= entity.score < high_th]
         matched_entity_ids: set[int] = set()
         matched_track_ids: set[str] = set()
 
-        for ti, ei, total, comps in associate(active, high, frame, cfg):
-            _update_track(active[ti], high[ei], total, min_hits)
+        active_boxes = (
+            [predicted_by_track[track.track_id] for track in active]
+            if strategy == "kalman_reid"
+            else None
+        )
+        for ti, ei, total, comps in associate(active, high, frame, cfg, strategy, active_boxes):
+            matched_track = active[ti]
+            _update_track(matched_track, high[ei], total, min_hits)
+            if strategy == "kalman_reid":
+                kalman_states[matched_track.track_id] = _kalman_update(
+                    kalman_states[matched_track.track_id], high[ei].bbox, frame.frame_id
+                )
             _accumulate(stats, total, comps)
             matched_entity_ids.add(id(high[ei]))
-            matched_track_ids.add(active[ti].track_id)
+            matched_track_ids.add(matched_track.track_id)
 
         remaining = [track for track in active if track.track_id not in matched_track_ids]
-        for ti, ei, total, comps in associate(remaining, low, frame, cfg):
-            _update_track(remaining[ti], low[ei], total, min_hits)
+        remaining_boxes = (
+            [predicted_by_track[track.track_id] for track in remaining]
+            if strategy == "kalman_reid"
+            else None
+        )
+        for ti, ei, total, comps in associate(remaining, low, frame, cfg, strategy, remaining_boxes):
+            matched_track = remaining[ti]
+            _update_track(matched_track, low[ei], total, min_hits)
+            if strategy == "kalman_reid":
+                kalman_states[matched_track.track_id] = _kalman_update(
+                    kalman_states[matched_track.track_id], low[ei].bbox, frame.frame_id
+                )
             _accumulate(stats, total, comps)
             matched_entity_ids.add(id(low[ei]))
-            matched_track_ids.add(remaining[ti].track_id)
+            matched_track_ids.add(matched_track.track_id)
 
         pending = [
             entity
             for entity in high + low
             if id(entity) not in matched_entity_ids and entity.score >= init_th
         ]
-        for track, entity, total, comps in _revive(tracks, pending, frame, cfg):
+        for track, entity, total, comps in _revive(
+            tracks, pending, frame, cfg, strategy, predicted_by_track
+        ):
             _update_track(track, entity, total, min_hits)
+            if strategy == "kalman_reid":
+                kalman_states[track.track_id] = _kalman_update(
+                    kalman_states[track.track_id], entity.bbox, frame.frame_id
+                )
             _accumulate(stats, total, comps)
             matched_entity_ids.add(id(entity))
             matched_track_ids.add(track.track_id)
@@ -252,7 +521,10 @@ def track_frames(frames: list[FrameGraph], cfg: dict, progress: bool = False):
         for entity in pending:
             if id(entity) in matched_entity_ids:
                 continue
-            tracks.append(_create_track(next_id, entity, min_hits))
+            track = _create_track(next_id, entity, min_hits)
+            tracks.append(track)
+            if strategy == "kalman_reid":
+                kalman_states[track.track_id] = _kalman_initialize(entity.bbox, frame.frame_id)
             next_id += 1
 
         for track in active:

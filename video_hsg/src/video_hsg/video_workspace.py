@@ -115,7 +115,9 @@ class VideoScene:
 
     @property
     def comparison(self):
-        return self.session.summary.get("comparison", "") if self.session else self.notice
+        if not self.session:
+            return self.notice
+        return self.session.summary.get("comparison", "")
 
     @property
     def neo4j_text(self):

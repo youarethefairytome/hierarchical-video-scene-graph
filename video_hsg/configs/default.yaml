@@ -38,6 +38,9 @@ tracking:
   revive_max_gap: 8
   revive_min_score: 0.62
 
+  # 全局最小费用流允许的最大跨帧链接间隔（采样帧）。逐帧策略不受此值影响。
+  mcf_max_link_gap: 3
+
 temporal_relation:
   window_size: 5
   ttl_frames: 2

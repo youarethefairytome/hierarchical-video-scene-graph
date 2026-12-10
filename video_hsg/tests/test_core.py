@@ -15,13 +15,13 @@ sys.path.insert(0, str(ROOT / "src"))
 from video_hsg.config import load_config
 from video_hsg.io.reader import load_frames, make_local_names, source_frame_from_name
 from video_hsg.normalize.labels import canonical_label, normalize_predicate
-from video_hsg.pipeline import build_scene
+from video_hsg.pipeline import _association_links, _run_algorithm_comparison, build_scene
 from video_hsg.query.search import search_bundle
-from video_hsg.schemas import EntityTrack, FrameEntity, FrameGraph, FrameRelation
+from video_hsg.schemas import EntityTrack, FrameEntity, FrameGraph, FrameRelation, Observation
 from video_hsg.service import DemoSession
 from video_hsg.temporal.build import aggregate_relations, clip_ranges
 from video_hsg.tracking.geometry import pairwise_iou
-from video_hsg.tracking.tracker import track_frames
+from video_hsg.tracking.tracker import _association_pairs, track_frames
 
 
 def _entity(frame_id: int, label: str, box: list[float], score: float = 0.9) -> FrameEntity:
@@ -88,6 +88,99 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(len(tracks[0].observations), 4)
         self.assertEqual(tracks[0].status, "confirmed")
         self.assertTrue(all(entity.track_id == tracks[0].track_id for frame in frames for entity in frame.entities))
+
+    def test_min_cost_flow_avoids_greedy_local_choice(self):
+        scores = np.asarray([[0.90, 0.80], [0.85, 0.10]], dtype=np.float32)
+        greedy = _association_pairs(scores, 0.5, "greedy")
+        flow = _association_pairs(scores, 0.5, "min_cost_flow")
+        self.assertEqual(len(greedy), 1)
+        self.assertEqual(len(flow), 2)
+        self.assertAlmostEqual(sum(float(scores[row, col]) for row, col in flow), 1.65, places=5)
+
+    def test_all_association_strategies_track_a_stable_object(self):
+        for strategy in ("hungarian", "greedy", "min_cost_flow", "kalman_reid", "min_cost_flow_global"):
+            frames = [
+                _frame(index, [_entity(index, "window", [100 + index, 80, 200 + index, 240])])
+                for index in range(4)
+            ]
+            tracks, _stats = track_frames(frames, self.cfg, strategy=strategy)
+            with self.subTest(strategy=strategy):
+                self.assertEqual(len(tracks), 1)
+                self.assertEqual(len(tracks[0].observations), 4)
+
+    def test_global_mcf_bridges_gap_that_kills_tentative_track(self):
+        # 帧0出现、帧1缺失、帧2再现：逐帧匈牙利因 tentative_max_missed=0 在首次丢失即删除，
+        # 得到两条单观测轨迹；全局流允许跨帧链接，合成一条轨迹。
+        frames = [
+            _frame(0, [_entity(0, "window", [100, 80, 200, 240])]),
+            _frame(1, []),
+            _frame(2, [_entity(2, "window", [102, 80, 202, 240])]),
+        ]
+        per_frame, _stats = track_frames(frames, self.cfg, strategy="hungarian")
+        self.assertEqual(len(per_frame), 2)
+        global_tracks, _stats = track_frames(frames, self.cfg, strategy="min_cost_flow_global")
+        self.assertEqual(len(global_tracks), 1)
+        self.assertEqual(len(global_tracks[0].observations), 2)
+        self.assertEqual([obs.frame_id for obs in global_tracks[0].observations], [0, 2])
+
+    def test_global_mcf_is_deterministic(self):
+        frames = [
+            _frame(index, [_entity(index, "window", [100 + index, 80, 200 + index, 240])])
+            for index in range(5)
+        ]
+        first, _stats = track_frames(frames, self.cfg, strategy="min_cost_flow_global")
+        second, _stats = track_frames(frames, self.cfg, strategy="min_cost_flow_global")
+        self.assertEqual(_association_links(first), _association_links(second))
+
+    def test_kalman_prediction_recovers_track_after_a_gap(self):
+        cfg = dict(self.cfg, center_gate=0.02, min_iou_gate=0.99)
+        positions = [100, 110, 120, None, 140]
+        frames = [
+            _frame(index, [_entity(index, "person", [x, 100, x + 80, 220])] if x is not None else [])
+            for index, x in enumerate(positions)
+        ]
+        tracks, _stats = track_frames(frames, cfg, strategy="kalman_reid")
+        self.assertEqual(len(tracks), 1)
+        self.assertEqual([obs.frame_id for obs in tracks[0].observations], [0, 1, 2, 4])
+
+    def test_algorithm_comparison_reports_descriptive_metrics(self):
+        frames = [
+            _frame(index, [_entity(index, "window", [100 + index, 80, 200 + index, 240])])
+            for index in range(4)
+        ]
+        rows = _run_algorithm_comparison(frames, self.cfg)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual({row["evaluated_frames"] for row in rows}, {4})
+        self.assertEqual({row["detection_count"] for row in rows}, {4})
+        self.assertTrue(all(row["runtime_repeats"] == 3 for row in rows))
+        self.assertTrue(all(row["runtime_median_seconds"] >= 0 for row in rows))
+        self.assertTrue(all(row["link_disagreement_percent"] == 0 for row in rows))
+
+    def test_association_links_ignore_track_ids_but_detect_changed_pairs(self):
+        first = EntityTrack(
+            "track_1", "person", "person", "confirmed", 0, 1,
+            [
+                Observation(0, 0, "person1", [0, 0, 10, 10], 0.9, None, None),
+                Observation(1, 0, "person1", [1, 0, 11, 10], 0.9, None, None),
+            ],
+        )
+        same_links_different_id = EntityTrack(
+            "track_x", "person", "person", "confirmed", 0, 1,
+            [
+                Observation(0, 0, "person1", [0, 0, 10, 10], 0.9, None, None),
+                Observation(1, 0, "person1", [1, 0, 11, 10], 0.9, None, None),
+            ],
+        )
+        changed_pair = EntityTrack(
+            "track_y", "person", "person", "confirmed", 0, 1,
+            [
+                Observation(0, 0, "person1", [0, 0, 10, 10], 0.9, None, None),
+                Observation(1, 1, "person2", [1, 0, 11, 10], 0.9, None, None),
+            ],
+        )
+        baseline = _association_links([first])
+        self.assertEqual(_association_links([same_links_different_id]), baseline)
+        self.assertNotEqual(_association_links([changed_pair]), baseline)
 
     def test_different_labels_do_not_merge(self):
         frames = [
@@ -307,6 +400,12 @@ class RealSceneTest(unittest.TestCase):
             self.assertTrue((Path(tmp) / "neo4j" / "browser.cypher").exists())
             self.assertTrue((Path(tmp) / "tracks.json").exists())
         self.assertGreater(bundle["summary"]["tracks"], 0)
+        self.assertEqual(
+            {row["strategy"] for row in bundle["algorithm_comparison"]},
+            {"hungarian", "greedy", "min_cost_flow_global", "kalman_reid"},
+        )
+        self.assertTrue(all(0 <= row["proxy_score"] <= 100 for row in bundle["algorithm_comparison"]))
+        self.assertIn("代理指标推荐", bundle["summary"]["comparison"])
         self.assertGreater(len(bundle["clips"]), 0)
         label = bundle["summary"]["top_labels"][0][0]
         rows = search_bundle(bundle, label, "实体")
