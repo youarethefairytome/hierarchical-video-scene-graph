@@ -3,9 +3,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 
 from video_hsg.normalize.labels import canonical_label
+
+SEARCH_STOPWORDS = {"the", "a", "an", "is", "are", "was", "were", "of", "to", "in", "on", "at", "and", "or",
+                    "with", "for", "from", "by", "that", "this", "it", "be", "as", "does", "do", "did"}
+# baseline 评测保持原始子串检索；optimized 实验可通过 eval_nextqa_public.py 切换为分词排序检索
+SEARCH_MODE = "substring"
 
 
 def tool(name, description, properties, required):
@@ -84,14 +90,41 @@ class GraphTools:
         q = query.strip().casefold()
         if len(q) > 200:
             raise ValueError("查询最长 200 字符。")
-        matched = []
-        for node_id, (node_kind, row) in self.nodes.items():
+        if SEARCH_MODE != "token":
+            matched = []
+            for node_id, (node_kind, row) in self.nodes.items():
+                if kind != "all" and kind != node_kind:
+                    continue
+                text = json.dumps(self.brief(node_id), ensure_ascii=False).casefold()
+                if not q or q in text or (node_kind == "entity" and canonical_label(q) == row.get("canonical_label")):
+                    matched.append(node_id)
+            return {"query": query, "total": len(matched), "offset": offset, "page_size": 10,
+                    "nodes": [self.brief(i) for i in matched[offset:offset + 10]]}
+        terms = [term for term in re.findall(r"[^\W_]+", q) if term not in SEARCH_STOPWORDS]
+        terms = list(dict.fromkeys(terms)) or ([q] if q else [])
+        scored = []
+        for order, (node_id, (node_kind, row)) in enumerate(self.nodes.items()):
             if kind != "all" and kind != node_kind:
                 continue
+            if not q:
+                scored.append((1.0, order, node_id))
+                continue
             text = json.dumps(self.brief(node_id), ensure_ascii=False).casefold()
-            if not q or q in text or (node_kind == "entity" and canonical_label(q) == row.get("canonical_label")):
-                matched.append(node_id)
-        return {"query": query, "total": len(matched), "offset": offset, "page_size": 10,
+            exact = q in text or (node_kind == "entity" and canonical_label(q) == row.get("canonical_label"))
+            hits = 0
+            for term in terms:
+                if term in text or (len(term) > 3 and term.endswith("s") and term[:-1] in text):
+                    hits += 1
+            if not exact and hits == 0:
+                continue
+            coverage = hits / len(terms) if terms else 0.0
+            if not exact and len(terms) > 1 and hits < max(1, (len(terms) + 1) // 2):
+                continue
+            score = (4.0 if exact else 0.0) + coverage + (1.0 if q and q in text else 0.0)
+            scored.append((score, order, node_id))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        matched = [node_id for _, _, node_id in scored]
+        return {"query": query, "query_terms": terms, "total": len(matched), "offset": offset, "page_size": 10,
                 "nodes": [self.brief(i) for i in matched[offset:offset + 10]]}
 
     def frame(self, frame_id, offset=0):

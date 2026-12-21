@@ -41,6 +41,13 @@ tracking:
   # 全局最小费用流允许的最大跨帧链接间隔（采样帧）。逐帧策略不受此值影响。
   mcf_max_link_gap: 3
 
+  # Kalman+ReID 轨迹级重连：允许拼接的碎片轨迹最大间隔（采样帧）与尾部速度外推系数。
+  kalman_stitch_gap: 6
+  kalman_stitch_velocity: 0.5
+  # 消融开关：是否使用卡尔曼预测框；轨迹级重连是否使用属性/层次/关系语义上下文。
+  kalman_use_prediction: true
+  kalman_stitch_context: true
+
 temporal_relation:
   window_size: 5
   ttl_frames: 2

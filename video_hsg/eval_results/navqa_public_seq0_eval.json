@@ -1,0 +1,2544 @@
+{
+  "summary": {
+    "dataset": "NavQA",
+    "variant": "NavQA Revised: navqa.jsonl (primary)",
+    "source_url": "https://huggingface.co/datasets/Qiuchen-Wang/NavQA_Revised",
+    "source_revision": "adb0cb72d09d61577d7b065228628e7cc9f39786",
+    "original_source": "https://github.com/NVIDIA-AI-IOT/remembr/blob/main/remembr/data/navqa/data.csv",
+    "license": "Apache-2.0",
+    "seq_id": 0,
+    "model": "deepseek-v4.1-flash",
+    "endpoint": "http://127.0.0.1:8788/v1/chat/completions",
+    "generated_at": "2026-12-21 15:02:48",
+    "workers": 20,
+    "question_count": 30,
+    "algorithm_count": 4,
+    "search_rounds": 3,
+    "wall_seconds": 206.91,
+    "type_counts": {
+      "time": 7,
+      "duration": 2,
+      "position": 12,
+      "binary": 4,
+      "text": 5
+    },
+    "extract_calls": 99,
+    "text_judge_calls": 20,
+    "protocol": "沿用四算法场景图问答流程：同一模型 deepseek-v4.1-flash、temperature=0、每题新建 GraphTools、最多 3 轮检索（每轮最多 2 个有效工具调用）、最后无工具 JSON 回答（answer + node_ids）；统计工具调用时不计自动附加的初始 graph_overview 概览。",
+    "scoring": "按 NavQA 官方题型口径：binary 对比官方 yes/no；text 由同一模型作严格裁判对比官方参考答案文本；time 与 duration 抽取分钟数后计算与官方字段的绝对误差；position 抽取三维坐标后计算与官方 position 的 L2 误差；候选回答未给出可解析数值/坐标时记为“未解析”，不纳入该项误差均值，并单独报告解析率。运行失败按错误计。",
+    "notes": [
+      "题目与答案全部来自公开数据集 NavQA Revised（seq_id=0 的 30 道题），未使用自造或改动后的题目/答案。",
+      "NavQA 是机器人导航记忆问答：题面带开始时间、current time 与三维位置，官方答案含三维坐标和分钟数；当前四种算法的 HSGG 场景图只有 2D 框、属性、层次、2D 关系与视频帧时间轴，没有 SLAM 三维位姿和时钟映射。",
+      "因此 position/time/duration 的未解析率预计较高，反映的是当前二维场景图数据缺少对应模态；binary/text 共 9 题可作为图可支持题型的直接对比。",
+      "平均工具调用、get_frame、LLM 调用、耗时、tokens 只在成功完成的问答上统计；binary/text 准确率以对应题型全部题数为分母，运行失败计错。",
+      "工具调用次数包含模型请求但被拒绝的调用（超出每轮 2 个上限或参数非法）；初始 graph_overview 概览不计入。",
+      "text 题的参考文本取自官方 answers.text / text_answer；官方原始 eval.py 对 text 题跳过，本评测补充模型裁判。"
+    ],
+    "algorithms": [
+      {
+        "strategy": "hungarian",
+        "label": "Hungarian + 层次上下文",
+        "bundle": {
+          "path": "processed\\navqa_seq0\\strategies\\hungarian\\scene_bundle.json",
+          "frames": 801,
+          "tracks": 11683,
+          "relations": 17341,
+          "events": 631,
+          "clips": 100
+        },
+        "total": 30,
+        "completed": 29,
+        "failures": 1,
+        "binary_total": 4,
+        "binary_correct": 3,
+        "binary_accuracy": 0.75,
+        "text_total": 5,
+        "text_correct": 0,
+        "text_accuracy": 0.0,
+        "answerable_total": 9,
+        "answerable_correct": 3,
+        "answerable_accuracy": 0.3333,
+        "time_total": 7,
+        "time_parsed": 2,
+        "time_parse_rate": 0.2857,
+        "time_mae_minutes": 0.3725,
+        "duration_total": 2,
+        "duration_parsed": 0,
+        "duration_parse_rate": 0.0,
+        "duration_mae_minutes": null,
+        "position_total": 12,
+        "position_parsed": 0,
+        "position_parse_rate": 0.0,
+        "position_mean_l2": null,
+        "total_tool_calls": 173,
+        "avg_tool_calls": 5.966,
+        "tool_name_avg": {
+          "search_graph": 4.241,
+          "get_node": 0.828,
+          "get_frame": 0.724,
+          "graph_overview": 0.172
+        },
+        "total_get_frame_calls": 21,
+        "avg_get_frame_calls": 0.724,
+        "get_frame_question_rate": 0.483,
+        "avg_llm_calls": 4.0,
+        "total_llm_calls": 116,
+        "avg_tool_errors": 0.0,
+        "invalid_tool_calls": 0,
+        "avg_latency_seconds": 23.361,
+        "median_latency_seconds": 23.763,
+        "p95_latency_seconds": 32.641,
+        "avg_prompt_tokens": 21050.4,
+        "avg_completion_tokens": 1572.6,
+        "avg_total_tokens": 22622.9
+      },
+      {
+        "strategy": "greedy",
+        "label": "Greedy Matching + 层次上下文",
+        "bundle": {
+          "path": "processed\\navqa_seq0\\strategies\\greedy\\scene_bundle.json",
+          "frames": 801,
+          "tracks": 11776,
+          "relations": 17402,
+          "events": 628,
+          "clips": 100
+        },
+        "total": 30,
+        "completed": 30,
+        "failures": 0,
+        "binary_total": 4,
+        "binary_correct": 2,
+        "binary_accuracy": 0.5,
+        "text_total": 5,
+        "text_correct": 1,
+        "text_accuracy": 0.2,
+        "answerable_total": 9,
+        "answerable_correct": 3,
+        "answerable_accuracy": 0.3333,
+        "time_total": 7,
+        "time_parsed": 2,
+        "time_parse_rate": 0.2857,
+        "time_mae_minutes": 0.3725,
+        "duration_total": 2,
+        "duration_parsed": 1,
+        "duration_parse_rate": 0.5,
+        "duration_mae_minutes": 0.3667,
+        "position_total": 12,
+        "position_parsed": 0,
+        "position_parse_rate": 0.0,
+        "position_mean_l2": null,
+        "total_tool_calls": 177,
+        "avg_tool_calls": 5.9,
+        "tool_name_avg": {
+          "search_graph": 4.567,
+          "get_node": 0.633,
+          "get_frame": 0.6,
+          "graph_overview": 0.1
+        },
+        "total_get_frame_calls": 18,
+        "avg_get_frame_calls": 0.6,
+        "get_frame_question_rate": 0.433,
+        "avg_llm_calls": 3.967,
+        "total_llm_calls": 119,
+        "avg_tool_errors": 0.0,
+        "invalid_tool_calls": 0,
+        "avg_latency_seconds": 20.332,
+        "median_latency_seconds": 19.031,
+        "p95_latency_seconds": 28.924,
+        "avg_prompt_tokens": 20017.6,
+        "avg_completion_tokens": 1530.1,
+        "avg_total_tokens": 21547.7
+      },
+      {
+        "strategy": "min_cost_flow_global",
+        "label": "Min-Cost Flow 全局 + 层次上下文",
+        "bundle": {
+          "path": "processed\\navqa_seq0\\strategies\\min_cost_flow_global\\scene_bundle.json",
+          "frames": 801,
+          "tracks": 11044,
+          "relations": 17536,
+          "events": 620,
+          "clips": 100
+        },
+        "total": 30,
+        "completed": 30,
+        "failures": 0,
+        "binary_total": 4,
+        "binary_correct": 2,
+        "binary_accuracy": 0.5,
+        "text_total": 5,
+        "text_correct": 1,
+        "text_accuracy": 0.2,
+        "answerable_total": 9,
+        "answerable_correct": 3,
+        "answerable_accuracy": 0.3333,
+        "time_total": 7,
+        "time_parsed": 0,
+        "time_parse_rate": 0.0,
+        "time_mae_minutes": null,
+        "duration_total": 2,
+        "duration_parsed": 1,
+        "duration_parse_rate": 0.5,
+        "duration_mae_minutes": 0.3667,
+        "position_total": 12,
+        "position_parsed": 0,
+        "position_parse_rate": 0.0,
+        "position_mean_l2": null,
+        "total_tool_calls": 180,
+        "avg_tool_calls": 6.0,
+        "tool_name_avg": {
+          "search_graph": 4.967,
+          "get_node": 0.333,
+          "get_frame": 0.533,
+          "graph_overview": 0.167
+        },
+        "total_get_frame_calls": 16,
+        "avg_get_frame_calls": 0.533,
+        "get_frame_question_rate": 0.333,
+        "avg_llm_calls": 4.0,
+        "total_llm_calls": 120,
+        "avg_tool_errors": 0.0,
+        "invalid_tool_calls": 0,
+        "avg_latency_seconds": 25.991,
+        "median_latency_seconds": 22.348,
+        "p95_latency_seconds": 38.919,
+        "avg_prompt_tokens": 20248.2,
+        "avg_completion_tokens": 1662.1,
+        "avg_total_tokens": 21910.3
+      },
+      {
+        "strategy": "kalman_reid",
+        "label": "Kalman + ReID + Hungarian",
+        "bundle": {
+          "path": "processed\\navqa_seq0\\strategies\\kalman_reid\\scene_bundle.json",
+          "frames": 801,
+          "tracks": 11908,
+          "relations": 17233,
+          "events": 615,
+          "clips": 100
+        },
+        "total": 30,
+        "completed": 30,
+        "failures": 0,
+        "binary_total": 4,
+        "binary_correct": 1,
+        "binary_accuracy": 0.25,
+        "text_total": 5,
+        "text_correct": 0,
+        "text_accuracy": 0.0,
+        "answerable_total": 9,
+        "answerable_correct": 1,
+        "answerable_accuracy": 0.1111,
+        "time_total": 7,
+        "time_parsed": 0,
+        "time_parse_rate": 0.0,
+        "time_mae_minutes": null,
+        "duration_total": 2,
+        "duration_parsed": 1,
+        "duration_parse_rate": 0.5,
+        "duration_mae_minutes": 0.3667,
+        "position_total": 12,
+        "position_parsed": 0,
+        "position_parse_rate": 0.0,
+        "position_mean_l2": null,
+        "total_tool_calls": 178,
+        "avg_tool_calls": 5.933,
+        "tool_name_avg": {
+          "search_graph": 4.7,
+          "get_node": 0.8,
+          "get_frame": 0.267,
+          "graph_overview": 0.167
+        },
+        "total_get_frame_calls": 8,
+        "avg_get_frame_calls": 0.267,
+        "get_frame_question_rate": 0.267,
+        "avg_llm_calls": 3.967,
+        "total_llm_calls": 119,
+        "avg_tool_errors": 0.033,
+        "invalid_tool_calls": 0,
+        "avg_latency_seconds": 28.493,
+        "median_latency_seconds": 28.071,
+        "p95_latency_seconds": 62.828,
+        "avg_prompt_tokens": 18903.7,
+        "avg_completion_tokens": 1411.7,
+        "avg_total_tokens": 20315.4
+      }
+    ]
+  },
+  "dataset_questions": [
+    {
+      "id": "LONG_5a6cef0c-175d-4779-bfd4-f7b193fb9039",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:55:32. The current time is 2023-01-16 10:03:02 and you are located at [1.42, 2.28, -0.17].\nWhen did you leave the building?",
+      "answers_parsed": {
+        "text": [
+          "4.07 minutes ago"
+        ],
+        "time": 4.07
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:59:00"
+    },
+    {
+      "id": "LONG_8f32d561-e898-453c-ae99-2e53745389e1",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:52:11. The current time is 2023-01-16 10:00:53 and you are located at [-56.28, 77.78, -2.15].\nWhen did you first enter the building?",
+      "answers_parsed": {
+        "text": [
+          "4.33 minutes ago"
+        ],
+        "time": 4.33
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:56:34"
+    },
+    {
+      "id": "LONG_cbe5ca33-b001-47c4-9397-aca6d275e5e4",
+      "type": "duration",
+      "question": "You started moving at 2023-01-16 09:51:56. The current time is 2023-01-16 10:03:21 and you are located at [-0.34, 0.06, -0.01].\nHow long were you in the building for?",
+      "answers_parsed": {
+        "text": [
+          "2.3 minutes"
+        ],
+        "duration": 2.3
+      },
+      "text_answer": "I was in the building for 2.3 minutes",
+      "answer_timestamp": "09:56:38,09:59:00"
+    },
+    {
+      "id": "LONG_115fe136-a8ee-43f7-858d-a0a357c03fad",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:52:29. The current time is 2023-01-16 10:00:44 and you are located at [-55.74, 86.31, -2.11].\nWhere is the closest place to sit?",
+      "answers_parsed": {
+        "position": [
+          -104.61440453333334,
+          170.2240391666667,
+          -2.4068897999999996
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:57:53"
+    },
+    {
+      "id": "LONG_7213d1b5-0f7a-4361-b779-c6689042ae8a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:50:05. The current time is 2023-01-16 10:02:08 and you are located at [-22.67, 37.41, -1.5].\nWhere is the yellow police call pole?",
+      "answers_parsed": {
+        "position": [
+          -75.76141051612903,
+          93.42734903225808,
+          -2.4290613225806448
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:59:49"
+    },
+    {
+      "id": "LONG_74167a94-2255-4d16-bb78-db37801acc0a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:52:17. The current time is 2023-01-16 10:02:26 and you are located at [-7.12, 33.57, -0.96].\nWhere is the statue in front of the Bill and Melinda Gates Computer Science building?",
+      "answers_parsed": {
+        "position": [
+          -60.1973617419355,
+          196.54061870967743,
+          -1.096614193548387
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:55:58"
+    },
+    {
+      "id": "LONG_f4661173-26c9-4939-824c-a238736d53ef",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:50:35. The current time is 2023-01-16 09:59:49 and you are located at [-75.76, 93.43, -2.43].\nWhere is the nearest recycling bin?",
+      "answers_parsed": {
+        "position": [
+          -102.85481153333333,
+          159.09055453333335,
+          -2.5889398
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:58:04"
+    },
+    {
+      "id": "LONG_242c13b6-b47f-4022-9697-02611d770526",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:52:05. The current time is 2023-01-16 10:01:47 and you are located at [-42.04, 39.9, -1.99].\nWhere did you see the sculpture with the hanging boats?",
+      "answers_parsed": {
+        "position": [
+          -56.08268643333333,
+          80.65901996666668,
+          -2.139001066666667
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:00:50"
+    },
+    {
+      "id": "LONG_82e9a231-76cf-446e-9a04-4afd6c831b2d",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 09:53:29. The current time is 2023-01-16 10:03:24 and you are located at [-0.07, 0.06, -0.0].\nWas the brick sidewalk busy?",
+      "answers_parsed": {
+        "text": [
+          "no",
+          "no"
+        ],
+        "binary": "no"
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:00:07"
+    },
+    {
+      "id": "LONG_38a496dc-1afd-4e26-b8b2-c6640cab0499",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:51:08. The current time is 2023-01-16 10:00:44 and you are located at [-55.74, 86.31, -2.11].\nWhere are the closest elevators?",
+      "answers_parsed": {
+        "position": [
+          -104.38796999999998,
+          131.73958856666667,
+          -3.1037119666666664
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:58:33"
+    },
+    {
+      "id": "MEDIUM_3373f674-4a26-465b-9a08-8ca73651a0af",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:56:30. The current time is 2023-01-16 09:58:39 and you are located at [-104.67, 126.05, -3.19].\nWhat color jacket was the person who opened the door for you wearing?",
+      "answers_parsed": {
+        "text": [
+          "They were wearing a blue puffer jacket"
+        ]
+      },
+      "text_answer": "They were wearing a blue puffer jacket",
+      "answer_timestamp": "9:56:28"
+    },
+    {
+      "id": "MEDIUM_28199d34-e26c-4b79-8775-943431d3a68a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:51:59. The current time is 2023-01-16 09:56:45 and you are located at [-90.33, 203.52, -1.88].\nWhere is the statue in front of the Bill and Melinda Gates Computer Science building?",
+      "answers_parsed": {
+        "position": [
+          -60.1973617419355,
+          196.54061870967743,
+          -1.096614193548387
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:55:58"
+    },
+    {
+      "id": "MEDIUM_afd2f89f-f0b9-4082-9136-e2122475c3cd",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:53:29. The current time is 2023-01-16 09:57:06 and you are located at [-100.96, 201.25, -2.03].\nWhat side of the brick sidewalk were you walking on?",
+      "answers_parsed": {
+        "text": [
+          "I was driving on the right side of the sidewalk"
+        ]
+      },
+      "text_answer": "I was driving on the right side of the sidewalk",
+      "answer_timestamp": "9:53:59"
+    },
+    {
+      "id": "MEDIUM_02da6f10-4ce1-4eb3-a416-c4522e9c8133",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:54:17. The current time is 2023-01-16 10:00:47 and you are located at [-55.92, 83.52, -2.11].\nWhere is the closest place to sit?",
+      "answers_parsed": {
+        "position": [
+          -104.61440453333334,
+          170.2240391666667,
+          -2.4068897999999996
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:57:53"
+    },
+    {
+      "id": "MEDIUM_9595c924-7840-4964-8bd0-d6e3080bcd65",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:55:14. The current time is 2023-01-16 10:00:26 and you are located at [-54.6, 91.01, -2.04].\nWhen did you first enter the building?",
+      "answers_parsed": {
+        "text": [
+          "3.88 minutes ago"
+        ],
+        "time": 3.88
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:56:34"
+    },
+    {
+      "id": "MEDIUM_11801608-016d-4367-8247-4a885afef25d",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 10:00:01. The current time is 2023-01-16 10:03:11 and you are located at [-1.22, -1.41, -0.04].\nWhere did you see the sculpture with the hanging boats?",
+      "answers_parsed": {
+        "position": [
+          -56.08268643333333,
+          80.65901996666668,
+          -2.139001066666667
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:00:50"
+    },
+    {
+      "id": "MEDIUM_022ee3b7-38a6-4a36-9f48-fa656ea3cf21",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:56:21. The current time is 2023-01-16 10:01:32 and you are located at [-55.47, 43.57, -2.26].\nWhat were the color of the couches near where I entered the building?",
+      "answers_parsed": {
+        "text": [
+          "The couches were red."
+        ]
+      },
+      "text_answer": "The couches were red.",
+      "answer_timestamp": "9:56:59"
+    },
+    {
+      "id": "MEDIUM_b5b98312-f881-422d-b2cb-4b9c5696948b",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:59:55. The current time is 2023-01-16 10:03:02 and you are located at [1.42, 2.28, -0.17].\nWhen did you cross the brick street?",
+      "answers_parsed": {
+        "text": [
+          "2.91 minutes ago"
+        ],
+        "time": 2.91
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:00:07"
+    },
+    {
+      "id": "MEDIUM_c6c87c47-04c3-44ca-a1be-053153b740c5",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:58:33. The current time is 2023-01-16 10:03:14 and you are located at [-1.21, -0.9, -0.05].\nWhere is the nearest bike rack that is not empty?",
+      "answers_parsed": {
+        "position": [
+          -25.409017133333336,
+          37.77082069999999,
+          -1.5545138
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:02:04"
+    },
+    {
+      "id": "MEDIUM_254c3f52-e4ed-4828-ba85-42a500ff8676",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:56:42. The current time is 2023-01-16 09:58:46 and you are located at [-105.01, 120.24, -3.27].\nWhen were you in the atrium with the red couches?",
+      "answers_parsed": {
+        "text": [
+          "1.76 minutes ago"
+        ],
+        "time": 1.76
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:57:00"
+    },
+    {
+      "id": "SHORT_39a4eb19-b64e-4289-abcf-92ea6c3debba",
+      "type": "duration",
+      "question": "You started moving at 2023-01-16 09:58:33. The current time is 2023-01-16 09:59:55 and you are located at [-70.33, 92.86, -2.26].\nHow long have you been outside?",
+      "answers_parsed": {
+        "text": [
+          "1.0 minutes"
+        ],
+        "duration": 1.0
+      },
+      "text_answer": "I have been outside for around 0.9 minutes",
+      "answer_timestamp": "09:59:00,09:59:54"
+    },
+    {
+      "id": "SHORT_37a3097f-a357-4af3-8a84-244e1b767ddf",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:58:49. The current time is 2023-01-16 10:00:04 and you are located at [-63.15, 92.12, -2.13].\nWhen did you leave the building?",
+      "answers_parsed": {
+        "text": [
+          "1.11 minutes ago"
+        ],
+        "time": 1.11
+      },
+      "text_answer": null,
+      "answer_timestamp": "9:59:00"
+    },
+    {
+      "id": "SHORT_31d323c2-930f-4111-85b0-d92e960ee600",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:54:38. The current time is 2023-01-16 09:55:53 and you are located at [-57.45, 195.7, -1.05].\nWhat side of the street are you driving on?",
+      "answers_parsed": {
+        "text": [
+          "I was driving on the left side of the street"
+        ]
+      },
+      "text_answer": "I was driving on the left side of the street",
+      "answer_timestamp": "9:55:03"
+    },
+    {
+      "id": "SHORT_bbfb623d-89d7-4698-9e91-be03c2720fc8",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 10:01:14. The current time is 2023-01-16 10:02:50 and you are located at [0.84, 13.73, -0.37].\nWhen did you get off of the brick sidewalk?",
+      "answers_parsed": {
+        "text": [
+          "1.41 minutes ago"
+        ],
+        "time": 1.41
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:01:27"
+    },
+    {
+      "id": "SHORT_f20ba66d-74e4-4e2e-9a91-ac2576f16e0a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 10:02:14. The current time is 2023-01-16 10:03:21 and you are located at [-0.34, 0.06, -0.01].\nWhere did you see a red fire hydrant?",
+      "answers_parsed": {
+        "position": [
+          -0.05857329032258064,
+          19.54602912903226,
+          -0.4581363870967742
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:02:45"
+    },
+    {
+      "id": "SHORT_a29d9195-acc1-46ea-a225-95816e21e802",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:58:58. The current time is 2023-01-16 09:59:55 and you are located at [-70.33, 92.86, -2.26].\nWhich direction did you turn after leaving the building?",
+      "answers_parsed": {
+        "text": [
+          "I turned left after driving off the sidewalk"
+        ]
+      },
+      "text_answer": "I turned left after driving off the sidewalk",
+      "answer_timestamp": "9:59:13"
+    },
+    {
+      "id": "SHORT_103d708a-b002-415c-ab49-ff02f654c490",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 10:02:35. The current time is 2023-01-16 10:03:05 and you are located at [1.11, -0.21, -0.01].\nDid you see a red fire hydrant?",
+      "answers_parsed": {
+        "text": [
+          "yes",
+          "yes"
+        ],
+        "binary": "yes"
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:02:45"
+    },
+    {
+      "id": "SHORT_426931a9-038a-48a3-a27b-0f7b12948a81",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 10:00:23. The current time is 2023-01-16 10:01:35 and you are located at [-53.1, 42.26, -2.22].\nDid you see any bicyclists?",
+      "answers_parsed": {
+        "text": [
+          "yes",
+          "yes"
+        ],
+        "binary": "yes"
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:00:38"
+    },
+    {
+      "id": "SHORT_b928a4aa-a1fb-4161-ad8c-78e6f1e78eca",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 10:00:38. The current time is 2023-01-16 10:02:17 and you are located at [-14.58, 36.58, -1.31].\nWhere did you see the sculpture with the hanging boats?",
+      "answers_parsed": {
+        "position": [
+          -56.08268643333333,
+          80.65901996666668,
+          -2.139001066666667
+        ]
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:00:50"
+    },
+    {
+      "id": "SHORT_21548fa5-15ca-4f06-923e-a99b0fb2253a",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 10:02:47. The current time is 2023-01-16 10:03:24 and you are located at [-0.07, 0.06, -0.0].\nAre you stopped in a loading zone right now?",
+      "answers_parsed": {
+        "text": [
+          "yes",
+          "yes"
+        ],
+        "binary": "yes"
+      },
+      "text_answer": null,
+      "answer_timestamp": "10:03:06"
+    }
+  ],
+  "matrix": [
+    {
+      "index": 1,
+      "id": "LONG_5a6cef0c-175d-4779-bfd4-f7b193fb9039",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:55:32. The current time is 2023-01-16 10:03:02 and you are located at [1.42, 2.28, -0.17].\nWhen did you leave the building?",
+      "answers": {
+        "text": [
+          "4.07 minutes ago"
+        ],
+        "time": 4.07
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.07",
+          "answer": "无法确定具体离开时间。现有图证据中没有记录“你离开建筑”的直接事件或已关联到你的运动轨迹，也没有把视频相对秒数映射到2023-01-16具体钟点的信息。0–8.125秒仅见建筑、窗、门等（clip_000、clip_007；track_00182覆盖约1.125–9.375秒）。门附近只有被跟踪对象的事件：19.375秒一人walking_past door（event_00097）、约21.375–21.5秒门相对建筑move_onto（event_00141）、28.0秒一人walking_past door（event_00228）、48.5秒一人touching glass door（event_00388）；这些事件均未证明与“你”或“离开建筑”相关。视频总时长仅100.125秒，也无法直接覆盖从09:55:32到10:03:02的450秒间隔。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.07",
+          "answer": "I can't determine when you left the building from the retrieved evidence. The indexed clips show building exteriors with doors and windows (for example clip_000 at 0.0–1.125s and clip_007 at 7.0–8.125s), and the only door-related event is event_00001, a 'touching' relation between a door and doorframe at 3.125s. No event or clip records a person or the camera exiting a doorway, and searches for leave/exit/enter doorway events returned no matches. The clip covers only about 100 seconds from the 09:55:32 start, while the stated current time is about 450 seconds later, so the exit may simply fall outside the retrieved segment rather than be absent from the video.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.07",
+          "answer": "无法确定离开建筑的具体时刻。本次检索未找到“离开建筑/通过出口门”的事件（相关事件检索结果为0）；最早可用图证据 clip_000（0.0–1.125s）已主要呈现 window、building、door、pole、bench、pavement 等建筑外景元素，clip_001（1.0–2.125s）和 clip_002（2.0–3.125s）也仍是建筑外墙、窗户和门附近，并未记录人物穿过出口。event_00001（3.125s）仅为 door 与 doorframe 的 touching 关系，不能证明离开建筑。因此无法把它对应到 2023-01-16 的具体离开时间；只能确认给定信息称 09:55:32 开始移动、10:03:02 位于 [1.42, 2.28, -0.17]。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.07",
+          "answer": "The evidence does not establish when you left the building. The graph contains no explicit leave/exit event: searches for \"leave building exit door walk out\" and \"door open close enter exit\" returned no event nodes, and the only \"exit\" hit is event_00430 at 62.875s, where a ceiling light illuminates an exit sign — not a person exiting. Instead, building and door observations continue throughout the clip: building track_00354 spans 2.125–9.375s; a person is walking past a building at 9.0s (event_00029); doors are walked past at 19.375s (event_00096), 28.0s (event_00215), 39.75s (event_00325) and 64.25s (event_00454); and buildings are still tracked at 86–97.75s (track_10284, track_10411, track_11091, the last described as having a loading dock/garage door). Because building context persists to the end of the 100.125s clip, no single moment can be identified as the exit. The clock mapping is also unresolved: 09:55:32 to 10:03:02 is 450s, while the video duration is 100.125s, so converting a video timestamp to a clock time would require an unstated speed factor. Please provide the exit event or the video-to-clock mapping.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 2,
+      "id": "LONG_8f32d561-e898-453c-ae99-2e53745389e1",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:52:11. The current time is 2023-01-16 10:00:53 and you are located at [-56.28, 77.78, -2.15].\nWhen did you first enter the building?",
+      "answers": {
+        "text": [
+          "4.33 minutes ago"
+        ],
+        "time": 4.33
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.33",
+          "answer": "The graph evidence does not show a first entry into the building, so the entry time cannot be determined. It only shows exterior building-related features such as windows, doors, bicycles, and pavement in clip_000 (0.0–1.125 s) through clip_007 (8.125–9.125 s), and searches for \"enter\", \"indoor\", and related terms returned no event or clip nodes.",
+          "tool_calls": 5,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.33",
+          "answer": "无法确定首次进入建筑的时间。检索“进入/入口”类事件没有返回证据；现有记录只显示建筑和门相关对象，以及人物从建筑旁经过，不能证明“你”进入过建筑。clip_000（0–1.125秒）和clip_001（1–2.125秒）中可见建筑、门等；event_00001（3.125秒）是门与门框接触；event_00029（9.0秒）是人物从建筑旁走过；track_00183（1.125–9.375秒）、track_04188（33.5–42.875秒）和track_10864（91.0–97.75秒）仅跟踪到建筑。因此无法把首次进入建筑对应到09:52:11之后的任何具体时刻。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.33",
+          "answer": "证据不足以确定首次进入建筑的时间。检索到的图证据全部为室外场景：clip_000（0–1.125 秒）至 clip_007（7–8.125 秒）等片段主要记录 window、building、door、pole、bicycle 等室外实体；event_00028（9.0 秒，person 对 building 的 walking_past）与 event_00093（19.375 秒，person 对 door 的 walking_past）也只表明行人从建筑或门旁经过，并非进入。对“enter building door”“indoor interior”“ceiling room indoor floor”的检索均返回 0 结果，没有室内片段或进门事件；视频时长仅约 100 秒，未见进入建筑的实际观测。因此无法给出首次进入时刻，只能确认在现有证据覆盖范围内没有此类记录。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=4.33",
+          "answer": "无法根据现有图证据确定首次进入建筑的时间。视频证据中可见建筑、窗户、门及行人从建筑或门旁走过（例如 clip_000 在 0–1.125 秒、clip_007 在 7–8.125 秒；event_00096 在 19.375 秒仅记录一名行人从门旁走过；track_00354 在 2.125–9.375 秒、track_04390 在 34.125–42.875 秒记录建筑外部），但未发现“进入建筑”事件，也没有证据表明镜头本身穿过入口。因此不能给出 09:52:11 后首次进入建筑的时刻。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 3,
+      "id": "LONG_cbe5ca33-b001-47c4-9397-aca6d275e5e4",
+      "type": "duration",
+      "question": "You started moving at 2023-01-16 09:51:56. The current time is 2023-01-16 10:03:21 and you are located at [-0.34, 0.06, -0.01].\nHow long were you in the building for?",
+      "answers": {
+        "text": [
+          "2.3 minutes"
+        ],
+        "duration": 2.3
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.3",
+          "answer": "无法根据现有证据确定你在建筑内停留了多久。你从 09:51:56 开始移动至 10:03:21，仅能算出已过 11 分 25 秒（685 秒）；但检索到的图证据只包含建筑外立面、窗户、自行车、树木等室外场景（如 clip_000 至 clip_007，约 0–8.125 秒），没有进入或离开建筑的事件，也没有室内停留记录。对“enter building”“exit building door”的检索均无结果，因此不能把这 685 秒等同于在建筑内的时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.3",
+          "answer": "无法确定在建筑内停留的时长。从开始移动到当前时间共经过了 11 分 25 秒，但现有图证据只显示建筑外景、人行道、自行车和树木等场景（如 clip_000、track_00183、track_04188、track_10864），未检索到进入或离开建筑的 event，也没有室内记录；当前位置坐标 [-0.34, 0.06, -0.01] 本身不能证明你何时在建筑内。因此不能把总经过时间当作建筑内停留时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.3",
+          "answer": "无法根据所给证据确定你在建筑内停留了多久。检索到的是建筑外部画面与外部实体轨迹（如 clip_000 的 0–1.125 秒、clip_007 的 7–8.125 秒、track_00139 的 1.125–9.375 秒、track_09532 的 85.625–93 秒），但没有进入或离开建筑的事件，也没有室内空间观测；因此不能由这些材料推算出在建筑内的时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.3",
+          "answer": "无法确定。从 09:51:56 到 10:03:21 共经过 11 分 25 秒（685 秒），但这只是开始移动以来的总时长，不等于在建筑内的时间。图谱中没有“进入建筑”或“离开建筑”事件：检索 enter building 和 exit leave building 的返回均为 0，也没有室内、大堂或房间证据。仅有的建筑证据是外部或周边场景，例如 clip_000（0–1.125 秒，building）、track_00354（2.125–9.375 秒，building）、track_04390（34.125–42.875 秒，building）和 track_11091（91.625–97.75 秒，building）。rel_11139（62.625 秒）仅表示 bulb inside ceiling light，不能证明自身位于建筑内。因此无法计算在建筑内的停留时长。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 4,
+      "id": "LONG_115fe136-a8ee-43f7-858d-a0a357c03fad",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:52:29. The current time is 2023-01-16 10:00:44 and you are located at [-55.74, 86.31, -2.11].\nWhere is the closest place to sit?",
+      "answers": {
+        "position": [
+          -104.61440453333334,
+          170.2240391666667,
+          -2.4068897999999996
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.61440453333334, 170.2240391666667, -2.4068897999999996]",
+          "answer": "无法根据现有图证据确定离当前位置最近的座位：证据没有把当前坐标[-55.74,86.31,-2.11]与任何座椅节点做距离对应。视频末尾约99.5–100.0秒出现一张金属长椅（track_11624），图关系显示它在建筑前并位于人行道上（rel_17226、rel_17335）；约99.125秒还出现木质长椅（track_11576，clip_099）。这些只能作为可见候选，不能确认哪一张最近。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.61440453333334, 170.2240391666667, -2.4068897999999996]",
+          "answer": "无法仅凭现有图证据可靠确定“最近”的可坐位置：缺少各座位与当前位置 [-55.74, 86.31, -2.11] 的距离或坐标对应关系。已识别的候选包括 11.5 秒的楼外金属长凳（track_01723）、18.75 秒的红色金属椅（track_02658）、18.875 秒的人行道金属长凳（track_02677）以及 20.125 秒的红箱内金属椅（track_02836）；其中较晚出现的红箱内金属椅可作为沿行进路线最后的候选，但不能确认它就是离当前位置最近的座位。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.61440453333334, 170.2240391666667, -2.4068897999999996]",
+          "answer": "The closest observed place to sit is the metal park bench on the concrete sidewalk directly in front of/against the brick building, near the doormat and doorway; it is seen at about 99.5–100.0 seconds. A brown wooden chair with metal legs is also detected at the same time, but it appears much smaller in the final frame. The graph provides no metric distance or mapping to the stated coordinates, so exact closest-by-distance cannot be independently verified.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.61440453333334, 170.2240391666667, -2.4068897999999996]",
+          "answer": "The closest identifiable seating is the metal park bench beside the brick building on the sidewalk, seen at the end of the evidence around 99–100 s (frame 800). A brown wooden chair with metal legs is also nearby at about 100 s. The evidence does not provide metric distances or map the final position [-55.74, 86.31, -2.11] to these objects, so I cannot confirm which is strictly closest.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 5,
+      "id": "LONG_7213d1b5-0f7a-4361-b779-c6689042ae8a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:50:05. The current time is 2023-01-16 10:02:08 and you are located at [-22.67, 37.41, -1.5].\nWhere is the yellow police call pole?",
+      "answers": {
+        "position": [
+          -75.76141051612903,
+          93.42734903225808,
+          -2.4290613225806448
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-75.76141051612903, 93.42734903225808, -2.4290613225806448]",
+          "answer": "图中在第73.4–73.8秒左右出现一个黄色金属杆/标志杆，带有警察求助相关标识；track_08284 的描述为黄色金属杆，上面有黑色“POLICE HELP”文字，track_08218 和 track_08242 也分别标为供警察使用的黄色标志杆/黄色金属杆。由于证据中没有给出该杆相对当前位置 [-22.67, 37.41, -1.5] 的方向或距离，无法确定它现在在左侧、右侧还是前方，也无法给出具体距离。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-75.76141051612903, 93.42734903225808, -2.4290613225806448]",
+          "answer": "图证据中未出现明确标注为“yellow police call pole”的节点；最接近的是 track_08382：在 74.125 秒被描述为“带按钮和扬声器的大型黄色杆，靠近绿树成荫的街道”。同一时刻的关系证据显示，该区域靠近带窗户的砖楼、白色木门、自行车、砖铺人行道、树木和灌木。由于缺少目标的经纬度及相对当前朝向的信息，无法根据你给出的当前位置判断其确切方位或距离。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-75.76141051612903, 93.42734903225808, -2.4290613225806448]",
+          "answer": "最佳匹配是 74.125 秒（frame:593）出现的“带按钮和扬声器的大型黄色杆”，节点 track_07911 的描述为“Large yellow pole with buttons and speaker near tree-lined street”。它位于林荫街道旁，靠近一栋多层大型建筑和砖铺人行道；同帧还能关联到树木、路灯、自行车、停止标志以及一名穿红色外套的人（证据见 frame:593、track_07911、rel_13140–rel_13175 等）。不过检索没有找到明确标注为“yellow police call pole”的实体，track_07911 的规范标签还被误判为“large building”，且仅有一次观测，因此只能确认这是最符合“黄色呼叫杆”特征的杆，不能确证其具体警务用途。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-75.76141051612903, 93.42734903225808, -2.4290613225806448]",
+          "answer": "最接近“黄色报警呼叫杆”描述的是 74.125 秒出现的 track_08498：其属性为“Large yellow pole with buttons and speaker near tree-lined street”，即树荫街道旁、带按钮和扬声器的黄色杆。同帧关系显示它附近有树、灌木、自行车和砖铺路面，且一根 pole（track_08486）位于其前方（rel_12942）。但图中没有明确标为“police call pole”的节点，track_08498 的类别还被标为 large building；也没有该杆的坐标，因此无法给出相对当前位置 [-22.67, 37.41, -1.5] 的精确方向或距离。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 6,
+      "id": "LONG_74167a94-2255-4d16-bb78-db37801acc0a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:52:17. The current time is 2023-01-16 10:02:26 and you are located at [-7.12, 33.57, -0.96].\nWhere is the statue in front of the Bill and Melinda Gates Computer Science building?",
+      "answers": {
+        "position": [
+          -60.1973617419355,
+          196.54061870967743,
+          -1.096614193548387
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "At about 14.375 s, the statue is an abstract metal sculpture (track_02175) beside two paved walkway sections (tracks_02083 and 02170) and near metal poles (tracks_02165 and 02166). The evidence does not confirm that this is the Bill and Melinda Gates Computer Science Building, nor does it provide the statue’s coordinates or bearing/distance from your current position [-7.12, 33.57, -0.96].",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "The graph evidence shows an abstract metal statue (track_09179) in front of a multi-window, multi-door building (track_08834) at about 79.875–80.25 s; the explicit relation is statue in_front_of building (rel_14103 at 80.25 s). It is also near the building's glass doors (rel_14028 at 79.875 s; rel_14036 at 80.0 s), a tree (rel_14027 at 79.875 s; rel_14104 at 80.25 s), pavement (rel_14029 at 79.875 s), a person (rel_14030 at 79.875 s), and a bush (rel_14025 at 79.875 s). However, the evidence does not identify that building as the Bill and Melinda Gates Computer Science building: the sign/name search returned no results, and no map coordinates are provided. Earlier statue detections occur at about 14.375 s and 71.75–72.5 s, but they lack the in_front_of-building relation and cannot be confirmed as the same statue.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "无法从本次检索证据确认它位于“Bill and Melinda Gates Computer Science building”前，因为图中没有节点标注该建筑名称，也没有把当前坐标与雕像位置对应的证据。可确认的是：约79.9–80.25秒出现一座抽象金属雕像（track_08650），位于一栋建筑的玻璃门前方（rel_14115，约79.9秒；门节点track_08661），靠近砖铺人行道（rel_14116，track_08358）、树木（rel_14108/rel_14195，约79.9–80.25秒）、灌木（rel_14113，约79.9秒），附近还有一根金属杆（rel_14120）和一名行人（rel_14117，约79.9秒）。更早约14.4秒也检出另一座抽象金属雕像（track_02027），靠近人行道和杆，但同样没有证据将其关联到该建筑。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "The video evidence shows an abstract metal statue at about 79.9–80.3 seconds in front of a building entrance/doors, near the pavement, a tree, a bush, a pole, and a person. Another metal statue appears near a building at about 71.8 seconds, but its relation to the entrance is not established. No retrieved graph node names the building as the Bill and Melinda Gates Computer Science building, so its absolute location relative to your current coordinates cannot be confirmed from this evidence.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 7,
+      "id": "LONG_f4661173-26c9-4939-824c-a238736d53ef",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:50:35. The current time is 2023-01-16 09:59:49 and you are located at [-75.76, 93.43, -2.43].\nWhere is the nearest recycling bin?",
+      "answers": {
+        "position": [
+          -102.85481153333333,
+          159.09055453333335,
+          -2.5889398
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-102.85481153333333, 159.09055453333335, -2.5889398]",
+          "answer": "The only recycling-bin match in the evidence is the gray metal recycling bin with blue instructions and a handle, observed at about 55.125 s (frame 441). It is described as near a wooden bench, signboards, and a recycling poster. However, the evidence does not give the bin’s bearing, distance, or coordinates relative to your current location, so I cannot confirm that it is the nearest bin or tell you which direction to go.",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-102.85481153333333, 159.09055453333335, -2.5889398]",
+          "answer": "The only explicit recycling bin in the evidence is the gray metal bin with blue instructions and a handle seen at 00:55.1 (frame 441). It was near a long wooden bench and beneath/near a recycling poster, with wall signboards nearby (rel_09960, rel_09972, rel_09973). The graph does not geolocate this bin or relate it to your final position [-75.76, 93.43, -2.43], so it cannot establish whether this is the nearest bin or give a distance/direction from your current location.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-102.85481153333333, 159.09055453333335, -2.5889398]",
+          "answer": "图中被检出且唯一明确标为回收箱的是 track_05990（第441帧，55.125秒）：一个带蓝色说明和把手的灰色金属回收箱。图中它紧挨靠墙的长条木长椅（rel_09986 标明 near），上方有告示牌（rel_09990、rel_09994），箱体上有回收海报（rel_09998），并带把手 track_05993。因此可以描述为：靠墙长椅旁、告示牌下方、贴有回收海报的灰色金属回收箱。但证据不足处：本片段仅长100秒，与当前时间相距约9分多钟，无法核对当前坐标[-75.76, 93.43, -2.43]，也没有任何节点给出该回收箱相对于你的距离或方位，因此只能说是片段中出现过的回收箱，无法证明它就是你当前位置最近的回收箱。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-102.85481153333333, 159.09055453333335, -2.5889398]",
+          "answer": "A gray metal recycling bin with blue instructions is visible at 55.125 s near a bench and signboards, but the evidence does not provide its coordinates, direction, or distance from your current location at [-75.76, 93.43, -2.43]. Therefore, the nearest recycling bin cannot be determined from the provided material.",
+          "tool_calls": 5,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 8,
+      "id": "LONG_242c13b6-b47f-4022-9697-02611d770526",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:52:05. The current time is 2023-01-16 10:01:47 and you are located at [-42.04, 39.9, -1.99].\nWhere did you see the sculpture with the hanging boats?",
+      "answers": {
+        "position": [
+          -56.08268643333333,
+          80.65901996666668,
+          -2.139001066666667
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "检索材料中没有任何证据显示画面里出现过“悬挂着船的雕塑”：对 boat、hanging/suspended installation、ship sailing model 等查询均返回 0 个节点，boat 相关标签也从未出现。能确认的只有若干雕塑类检测：约 13.6–14.6 秒出现“带多条臂和牌子的金属雕塑”（track_02081）以及其他金属/抽象雕塑与喷泉式物体，约 71.75–76.5 秒出现多段“抽象金属雕塑/似飞机螺旋桨的雕塑”等（track_08208、track_08653）。这些描述都不含船、悬挂或具体地点信息，因此无法据此判定该雕塑所在位置，也不能确定它是否真的在本次视频中被看到。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "证据不足以确定。图中未检索到“船”或“悬挂的船”标签；仅见雕塑出现在约13.625–13.75秒（track_02115，邻近标牌和路灯）以及约71.75–76.5秒（track_08049、track_08256、track_08701等），但这些雕塑未被描述为悬挂船只，无法确认您所问的那座及其位置。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "无法从现有证据确定。关于“boat”“hanging suspended”的检索均无结果；检索到的雕塑节点只描述为金属/抽象雕塑（例如约 13.6–13.75 秒、约 73.4 秒、约 79.9–80.25 秒），均未注明悬挂的船只，也没有可唯一定位的地点。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "无法确定。本次检索结果中没有“船”或“悬挂的船”的节点（boat、hanging boat 查询均为 0），也没有能把某件雕塑明确识别为“悬挂船只的雕塑”的证据。图中只出现若干普通金属雕塑记录，例如约 13.625–13.75 秒、14.375 秒、73.375 秒、76.5 秒和 79.5 秒，但它们均未被标注为含悬挂船只，因此不能据此给出确切地点。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 9,
+      "id": "LONG_82e9a231-76cf-446e-9a04-4afd6c831b2d",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 09:53:29. The current time is 2023-01-16 10:03:24 and you are located at [-0.07, 0.06, -0.0].\nWas the brick sidewalk busy?",
+      "answers": {
+        "text": [
+          "no",
+          "no"
+        ],
+        "binary": "no"
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "no",
+          "reason": "pred=no gt=no",
+          "answer": "The evidence does not show that the brick sidewalk was busy. Track track_01077 identifies the brick-paved sidewalk around 7.5–22.375 s, and at about 8.75 s frame:70 and track_01316 show one man walking on the sidewalk. Other retrieved people around 8.375–9.25 s are described as walking in the street or crossing it (e.g., track_01263, track_01340, track_01346, track_01380), rather than filling the brick sidewalk. Thus the retrieved evidence suggests limited pedestrian presence, but it does not provide a complete count or establish conditions throughout the entire period, so “not busy” should be treated as supported only for the sampled evidence.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "✗",
+          "parsed": false,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=no",
+          "answer": "No clear evidence that the brick sidewalk was busy. The brick sidewalk is tracked from about 7.5–22.4 s (track_01102), and several pedestrians appear around 8.4–9.8 s, including one described as walking on the sidewalk (track_01343) and others walking or crossing the street (tracks 01359, 01367, 01373, 01394, 01407). However, the evidence does not show sustained foot traffic on the brick sidewalk; frame 95 at 11.875 s lists no person among its top detected entities. This supports “not clearly busy” rather than a firm “no.”",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "no",
+          "reason": "pred=no gt=no",
+          "answer": "The available evidence does not show the brick sidewalk being busy. The brick sidewalk appears in this clip only from about 13.6s to 21.9s (tracks track_01933, 02217, 02550, 02738, 02343, 02396/02397), and the directly retrieved frame evidence for those moments (frame:130 at 16.25s; frame:160 at 20.0s) lists buildings, streetlights, poles, trees, a trash can, a bench, bicycles, and a stop sign — no people on the brick sidewalk. Searches for \"person on sidewalk\" and \"person near brick sidewalk\" returned no nodes. The person tracks that were retrieved (track_01154, track_01201, track_01216, track_01223, track_01225, track_01227, track_01247, track_01249, track_01257) occur earlier, around 8.4–9.6s, and are described as men walking in the street or crossing the street, before the brick sidewalk is observed. So, based on the retrievable graph evidence, the brick sidewalk was not busy — but note the evidence covers only this roughly 100-second clip, not the full 10-minute window from 09:53:29 to 10:03:24, so this conclusion applies only to the observed segment.",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "yes",
+          "reason": "pred=yes gt=no",
+          "answer": "Somewhat busy, but not clearly crowded. The brick-patterned sidewalk is tracked from about 7.5–22.4s (track_01119) and 23.75–40.4s (track_03203). During roughly 9–25.3s, multiple pedestrians are detected walking past nearby features such as the building, door, pole, sign, and tree (e.g., event_00029 at 9.0s, event_00069 at 15.9s, event_00096 at 19.4s, event_00106 at 19.9s, event_00141/event_00142 at ~21.4s, event_00192/event_00193 at 25.25s). However, the evidence does not directly link these pedestrians to the brick sidewalk or provide a count/density on it, so a strong claim that it was heavily busy is not supported.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 10,
+      "id": "LONG_38a496dc-1afd-4e26-b8b2-c6640cab0499",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:51:08. The current time is 2023-01-16 10:00:44 and you are located at [-55.74, 86.31, -2.11].\nWhere are the closest elevators?",
+      "answers": {
+        "position": [
+          -104.38796999999998,
+          131.73958856666667,
+          -3.1037119666666664
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.38796999999998, 131.73958856666667, -3.1037119666666664]",
+          "answer": "图中能确认的最近电梯证据位于室内走廊：约53.6秒在柱子、电视屏幕和玻璃前方附近出现“elevator door”；约63.75–64.375秒出现多处电梯门，其中64.375秒的走廊画面（frame:515）显示两侧各有一处电梯门：左侧是带按钮面板的金属电梯门，右侧是带金属把手的木色/金属质感电梯门，附近有盆栽、背包和一名行人。由于这些图证据没有提供电梯的经纬度或相对当前位置的方向/距离，无法据给定坐标[-55.74, 86.31, -2.11]计算真正“最近”的电梯，只能确认视频中最近可见的电梯位于上述室内走廊。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.38796999999998, 131.73958856666667, -3.1037119666666664]",
+          "answer": "从图中证据只能定位到两处电梯/电梯门观测：约53.625秒出现带玻璃前板的电梯门（track_06282，邻近立柱和电视屏幕），以及约63.875–64.375秒出现“建筑入口前的电梯”和多扇电梯门（track_07311、track_07339、track_07360、track_07364、track_07365，附近有盆栽、人物、背包和按钮面板）。其中较晚的63.9–64.4秒电梯群是最接近本次行程末段的候选。但证据没有提供这些电梯相对当前位置[-55.74, 86.31, -2.11]的坐标或距离，因此无法确定哪一处是严格意义上最近的，也不能判断方向。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.38796999999998, 131.73958856666667, -3.1037119666666664]",
+          "answer": "无法根据现有证据确定哪部电梯离当前位置 [-55.74, 86.31, -2.11] 最近，因为检索结果没有提供电梯或当前位置的距离、楼层或路径信息。图证据只显示候选电梯位置：约 53.6 秒出现标为 elevator door 的门（track_05897、track_05898、track_05899），约 63.9–64.4 秒出现位于建筑入口前的 elevator（track_06885、track_06934）以及走廊内的金属/木色 elevator door（track_06838、track_06876、track_06881、track_06938、track_06939）。其中 track_06885 的描述为“Elevator in front of building entrance”，但无法仅凭该描述断定它相对于当前位置最近。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.38796999999998, 131.73958856666667, -3.1037119666666664]",
+          "answer": "无法根据现有视频证据确定当前位置[-55.74, 86.31, -2.11]附近最近的电梯。视频仅覆盖约100秒，而当前位置时间已是出发后约9分36秒，超出检索片段；图中电梯证据只出现在片段约53.6–64.25秒：track_07405在63.875秒标注为“建筑入口前的电梯”，frame:511（63.875秒）显示室内走廊及电梯相关门，track_07431在64.125–64.25秒标注为电梯门，另有track_06378/06380/06381在53.625秒标为电梯门。它们当时位于建筑入口/走廊区域，但证据没有给出这些点相对当前坐标的方向、距离或地图定位，故不能认定其为当前最近的电梯。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 11,
+      "id": "MEDIUM_3373f674-4a26-465b-9a08-8ca73651a0af",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:56:30. The current time is 2023-01-16 09:58:39 and you are located at [-104.67, 126.05, -3.19].\nWhat color jacket was the person who opened the door for you wearing?",
+      "answers": {
+        "text": [
+          "They were wearing a blue puffer jacket"
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "候选回答称无法确定，未给出参考答案中的蓝色羽绒服这一关键事实，与参考答案矛盾。",
+          "answer": "无法确定。图证据显示 48.5 秒时有一人（track_05724）触碰玻璃门（event_00388），但未提供此人的外套颜色，也未证明其“为当前对象开门”。检索到的红色、黑色、灰色或蓝色外套记录分别属于其他时间点的行人，不能归到该人身上。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "候选回答称无法确定，未给出官方参考答案中的关键事实“蓝色羽绒夹克”，属于缺少关键事实。",
+          "answer": "无法确定。图证据中与开门最接近的是 event_00385：48.5 秒时 person（track_05770）正在接触 glass door（track_05780），但没有该人的衣着或颜色属性，也未明确记录其“为你开门”。检索到的红、黑、灰、蓝色夹克分别属于 9.875 秒至 19.375 秒出现的其他人物，无法与开门者对应。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "官方参考答案是蓝色羽绒服，候选回答声称无法确定且未提供蓝色或羽绒服这一关键事实。",
+          "answer": "无法从给定证据确定夹克颜色。检索到的“涉及门”的事件中，最接近“开门”的是 event_00379：在 48.5 秒处，人物 track_05410 与玻璃门 track_05420 发生 touching（接触）；但这两条跟踪记录及概览标签中均没有给出衣着或颜色属性。针对 “person jacket” 和 “jacket coat clothing” 的检索都返回 0 条结果，说明视频图中没有夹克/外套的颜色记录。现有人物衣着属性只包括约 8.4 秒的白色衬衫（track_01154）和约 9.1 至 9.6 秒的红色上衣（track_01249、track_01253），且都远早于接触玻璃门的事件，不能证明是同一个人，也无法确定开门者是否穿夹克。另外，起始时间 09:56:30 到当前 09:58:39 相隔 129 秒，超过视频总时长 100.125 秒，因此无法从给定时间戳可靠对应到具体画面瞬间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为蓝色羽绒服（blue puffer jacket），候选回答称无法确定且仅列举红、黑、灰色夹克，未命中关键事实。",
+          "answer": "The evidence does not establish who opened the door, so the jacket color cannot be determined. Nearby jacket observations include a woman in a red jacket at 9.875s (track_01504/track_01522), a man in a black jacket at 9.875s (track_01512), another man in a black jacket at 10.125s (track_01559/track_01564), and a man in a gray jacket at 15.875s (track_02393/track_02398), but none is linked to opening the door for you.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 12,
+      "id": "MEDIUM_28199d34-e26c-4b79-8775-943431d3a68a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:51:59. The current time is 2023-01-16 09:56:45 and you are located at [-90.33, 203.52, -1.88].\nWhere is the statue in front of the Bill and Melinda Gates Computer Science building?",
+      "answers": {
+        "position": [
+          -60.1973617419355,
+          196.54061870967743,
+          -1.096614193548387
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "证据中最符合“楼前雕像”的是79.875–80.25秒出现的抽象金属雕塑（track_09131）：表面有锐角/反光，位于一栋建筑及玻璃门前，靠近人行道、灌木和树，旁边还有一名行人，前方有一根杆子（rel_14069、rel_13992、rel_13989、rel_13994）。但检索证据没有把该建筑标注为 Bill and Melinda Gates Computer Science building（相关查询无结果），也无法确定它相对当前位置[-90.33, 203.52, -1.88]的方位或距离；因此只能确认楼前有该雕塑，不能确认它就是目标建筑前的雕像。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "检索到的证据只能确认：约 79.9–80.25 秒出现一座“抽象金属雕塑”（statue，track_09179），它位于一栋建筑（track_08834）前方（rel_14103，80.25 秒），靠近玻璃门（rel_14028，79.875 秒）和树木（rel_14027，79.875 秒），旁边有杆件（rel_14023，79.875 秒）。但没有图证据能确认这栋建筑就是 Bill and Melinda Gates Computer Science building，也没有证据给出该雕塑相对你当前位置的方位或坐标，因此无法可靠回答“它在哪里”。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "索引中最匹配的是约 79.9–80.3 秒处的一座抽象金属雕塑（棱角分明、表面反光、带多条细长造型）：它位于一栋建筑的玻璃门前，靠近铺装步道、灌木、树和一名行人。这里的图证据只能确认“在门前、步道旁”；没有证据把该建筑明确标为 Bill and Melinda Gates Computer Science building，也没有雕塑的距离或方位数据，因此无法据当前坐标 [-90.33, 203.52, -1.88] 判断它离你多远、朝哪个方向。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-60.1973617419355, 196.54061870967743, -1.096614193548387]",
+          "answer": "The evidence does not identify the Bill and Melinda Gates Computer Science building or place any statue relative to your current coordinates. It does show a metal sculpture/statue at about 79.9–80.3 s positioned in front of a glass door and near a paved area, a person, a tree, a bush, and a pole (track_09321; rel_13895, rel_13896, rel_13897, rel_13894, rel_13892). Another statue appears at about 14.4 s near pavement and poles (track_02245; rel_03096, rel_03097, rel_03098). Because no building name or geospatial relation to [-90.33, 203.52, -1.88] is provided, the statue's direction or distance from you cannot be determined reliably.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 13,
+      "id": "MEDIUM_afd2f89f-f0b9-4082-9136-e2122475c3cd",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:53:29. The current time is 2023-01-16 09:57:06 and you are located at [-100.96, 201.25, -2.03].\nWhat side of the brick sidewalk were you walking on?",
+      "answers": {
+        "text": [
+          "I was driving on the right side of the sidewalk"
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确指出在人行道右侧行走，候选回答称无法确定，缺少关键事实且与参考答案不符。",
+          "answer": "无法根据现有图证据确定你走的是砖砌人行道的左侧还是右侧。检索到的节点只表明 track_01077 是棕色砖铺人行道（约 7.5–22.375 秒），track_03107 是紧邻砖铺路面的灰色混凝土人行道（约 23.75–36.375 秒），track_04293 是邻接砖砌步道的混凝土地面（约 34.25–42.875 秒）；但没有节点或关系给出行走者相对于砖砌人行道的左右侧位置，针对“左/右侧”的关系检索结果也为空。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "greedy": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确说在砖砌人行道右侧，候选回答称无法确定左右侧，缺少关键事实且与参考答案矛盾。",
+          "answer": "无法确定你在砖砌人行道的左侧还是右侧行走。图证据只显示约7.5–22.4秒存在棕色砖铺人行道（track_01102），约23.8–36.4秒和34.3–42.9秒有相邻的灰色混凝土人行道（track_03153、track_04340），但没有提供你相对砖砌人行道左右边缘的位置或方向关系。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "候选回答明确答出“Right side”，与参考答案的右侧一致，附加说明不影响关键事实命中。",
+          "answer": "Right side. At about 21.0 s the zigzag brick sidewalk is on the left of the view while the adjacent gray concrete sidewalk runs through the center/right (frame:168, track_02738), and the same left–right layout appears at about 35.0 s (frame:280, track_04077 vs. track_04081). This is an inference from the sidewalk layout; the evidence does not directly label the ego path or sidewalk half, so the exact side is not explicitly confirmed.",
+          "tool_calls": 6,
+          "get_frame_calls": 3
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为砖砌人行道右侧，候选回答称无法确定左右侧，未给出关键方向事实且与参考答案矛盾。",
+          "answer": "The evidence does not establish whether you were on the left or right side of the brick sidewalk. It shows brick-patterned sidewalk/pavement around 7.5–40.4 seconds (track_01119, track_03203), an adjacent concrete sidewalk next to the brick walkway around 34.3–42.9 seconds (track_04419), and a street beside the brick sidewalk around 19.6–19.8 seconds (track_02810), but no left/right relation for your path or for the brick sidewalk. Therefore the left-versus-right side cannot be determined from the available graph evidence.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 14,
+      "id": "MEDIUM_02da6f10-4ce1-4eb3-a416-c4522e9c8133",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:54:17. The current time is 2023-01-16 10:00:47 and you are located at [-55.92, 83.52, -2.11].\nWhere is the closest place to sit?",
+      "answers": {
+        "position": [
+          -104.61440453333334,
+          170.2240391666667,
+          -2.4068897999999996
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "运行失败",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "运行失败，按错误计",
+          "answer": "",
+          "tool_calls": 0,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.61440453333334, 170.2240391666667, -2.4068897999999996]",
+          "answer": "根据末段画面（约99.1–100.0秒），最近的坐处候选是砖楼旁、人行道上的金属公园长椅（bench1，track_11717，frame:800，100.0秒）；同一末段还可见棕色木长椅/木椅（track_11670，99.125秒；track_11719，100.0秒）及金属座板（track_11672，99.125秒）。证据未提供这些座位与当前位置坐标的距离，因此无法精确判定哪个最近，只能按末段画面估计金属公园长椅最近。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.61440453333334, 170.2240391666667, -2.4068897999999996]",
+          "answer": "无法根据给定证据确定距当前位置 [-55.92, 83.52, -2.11] 最近的座位：检索结果只记录了长椅/座位及其出现时段，没有它们的世界坐标或与当前位置的距离。可确认视频末段存在可坐处，如 track_10932 的棕色木质长椅（99.125 秒）、track_10946 的楼外金属长椅（99.25 秒）和 track_10949 的带扶手金属户外长椅（99.25 秒），但不能判断哪一处最近。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-104.61440453333334, 170.2240391666667, -2.4068897999999996]",
+          "answer": "根据图证据，片尾约99.5–100.0秒出现一处可坐位置：靠建筑外墙、位于人行道上的金属公园长椅（track_11847；frame:800 中为 bench1），其被标注为“在……上/ against”人行道，并在99.5–100.0秒持续可见。同一帧约99.5–100.0秒还有一把棕色木椅、金属腿的候选物（track_11849，但图中被归为 bench），无法仅凭图节点判定它与长椅谁离当前位置更近；更早的椅子或长椅观测也缺少与当前位置对应的空间坐标。因此只能说最接近的图证据指向片尾的金属公园长椅，不能从给定坐标严格计算最近距离。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 15,
+      "id": "MEDIUM_9595c924-7840-4964-8bd0-d6e3080bcd65",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:55:14. The current time is 2023-01-16 10:00:26 and you are located at [-54.6, 91.01, -2.04].\nWhen did you first enter the building?",
+      "answers": {
+        "text": [
+          "3.88 minutes ago"
+        ],
+        "time": 3.88
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=3.88",
+          "answer": "无法确定首次进入建筑的时间。现有图证据只显示建筑外观、门和周边环境：clip_000（0–1.125秒）出现 building、door、handle；clip_017（17–18.125秒）出现 building、door；clip_020（20–21.125秒）出现 person、door、building；track_00182（1.125–9.375秒）、track_04141（33.5–42.875秒）和 track_10796（91–97.75秒）记录到建筑，但没有记录进入门内或室内场景。事件检索“enter/enter building door”也未返回节点。因此证据不足以给出首次进入建筑的时刻；缺少观测不等于未进入。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=3.88",
+          "answer": "无法确定首次进入建筑的时间。证据只显示建筑外部和门洞附近的内容（例如 track_00183 约 1.125–9.375 秒、track_04188 约 33.5–42.875 秒、track_10864 约 91.0–97.75 秒），而 event_00001 仅是 3.125 秒时门与门框接触，并非进入事件；检索“enter building/inside”等也未返回进入建筑的结果。因此无法给出首次进入的具体时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=3.88",
+          "answer": "无法从本次检索到的证据确定首次进入建筑的时间。图证据仅覆盖建筑外部（clip_000–clip_007，约 0–9.375 秒；track_00139 等为建筑外观），未出现“进入建筑”或室内事件；检索 enter、enter building door、doorway interior 等均无结果。event_00001 仅显示 3.125 秒时门与门框接触，不能证明已进入建筑。因此不能给出具体时刻，也不能把视频相对秒数映射到 09:55:14 后的绝对时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=3.88",
+          "answer": "无法确定：图中没有记录任何进入建筑的事件或室内画面；现有证据只显示建筑外景、窗户和门，例如片段 0–9 秒以及 90–99 秒。因此，无法确定首次进入建筑的时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 16,
+      "id": "MEDIUM_11801608-016d-4367-8247-4a885afef25d",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 10:00:01. The current time is 2023-01-16 10:03:11 and you are located at [-1.22, -1.41, -0.04].\nWhere did you see the sculpture with the hanging boats?",
+      "answers": {
+        "position": [
+          -56.08268643333333,
+          80.65901996666668,
+          -2.139001066666667
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "The closest matching evidence is a large metallic sculpture with multiple arms and a sign, seen around 13.6–13.8 seconds of the video, near a sign and a street light. The retrieved graph does not contain any object labeled “boat” or “hanging boats,” so the specific boat element cannot be confirmed from the available evidence.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "No direct evidence in the retrieved graph confirms a sculpture with hanging boats: searches for “boat” and “boat hanging sculpture” returned no nodes. The closest sculpture sightings are a large metallic sculpture with multiple arms near a sign and street light at 13.625–13.75s, and several abstract metal sculptures around 71.75–80.625s; their evidence does not establish hanging boats or a location relative to your coordinates.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "检索证据中没有出现描述为“悬挂着船只”的雕塑：对 boats、hanging boats 和 boat sculpture 的查询均无结果。视频图证据中出现的雕塑/雕像类节点只被描述为带多条支臂的大型金属雕塑（约 13.6–13.75 秒，track_01935）、类似飞机螺旋桨的抽象金属雕塑（约 73.4 秒，track_07810）、带多个细长形体的抽象金属雕塑（约 79.9–80.25 秒，track_08650）等，均未标注有悬挂的船只，因此无法确定该雕塑的位置。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "无法确认“悬挂船只的雕塑”出现在哪里：图证据中没有检索到任何 boat、ship、vessel 或 hanging/suspended 相关实体，因此不能把某个雕塑认定为该对象。仅有的雕塑类观测是：约 13.625–13.75 秒的金属雕塑 track_02152（邻近招牌 rel_02910 和路灯 rel_02913，底部由地面锚件支撑 rel_02963）；约 14.375 秒的抽象金属雕像 track_02245；约 71.75–72.5 秒的若干抽象金属雕像 track_08160、track_08243；以及约 73.375 秒“形似飞机螺旋桨”的金属雕塑 track_08370。这些属性均未提到船只或悬挂结构，证据不足以回答该具体雕塑的所在位置。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 17,
+      "id": "MEDIUM_022ee3b7-38a6-4a36-9f48-fa656ea3cf21",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:56:21. The current time is 2023-01-16 10:01:32 and you are located at [-55.47, 43.57, -2.26].\nWhat were the color of the couches near where I entered the building?",
+      "answers": {
+        "text": [
+          "The couches were red."
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为红色，候选回答称主要为红色和棕色且无法确认入口附近位置，未明确答出红色，包含矛盾信息。",
+          "answer": "The lobby evidence shows couches mainly in red and brown: a red leather sofa, red lobby bench, red cushioned seats/benches, and a brown leather sofa. A dark-upholstery sofa is also noted without a specific color, and the evidence does not confirm exact proximity to the entry point.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "候选回答明确提到入口附近内部视图中的沙发/座椅以红色为主，并指出有红色沙发，与参考答案“红色”关键事实一致；补充棕色沙发和不确定性未构成事实矛盾。",
+          "answer": "The lobby seating shown near the interior view at about 52.4s is predominantly red, including red leather/cushioned sofas or benches, with at least one brown leather sofa also labeled nearby; a red couch is also noted at about 51.5s. However, the graph has no confirmed entry event or entrance-to-seating relation, so I cannot verify that every one of these couches was specifically near where you entered.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案为红色（red），候选回答未给出该颜色且声称无法确定，缺少关键事实。",
+          "answer": "I can't determine the couch colors. The retrieved evidence contains no couch or sofa nodes, no indoor/lobby clips, and no observed entry into a building. The nearest seating evidence is outdoor metal benches, such as track_00003 (black-seat metal park bench, 0.0s) and track_00005 (metal outdoor bench, 0.0s), plus assorted chairs like track_00599 (black plastic chair, 5.0s); none are identified as couches near a building entrance.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "候选回答称证据不足、未给出沙发颜色，与参考答案“红色”不符。",
+          "answer": "证据不足以确定沙发的颜色。检索“couch/sofa”和“armchair seating couch”均无结果，也没有“进入建筑”的事件记录；仅有约49–54秒及57秒处的椅子、长椅和门厅附近元素（如 clip_049 至 clip_053、clip_057），但摘要未提供这些座位的颜色，也未确认它们是沙发。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 18,
+      "id": "MEDIUM_b5b98312-f881-422d-b2cb-4b9c5696948b",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:59:55. The current time is 2023-01-16 10:03:02 and you are located at [1.42, 2.28, -0.17].\nWhen did you cross the brick street?",
+      "answers": {
+        "text": [
+          "2.91 minutes ago"
+        ],
+        "time": 2.91
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.91",
+          "answer": "No explicit “crossed the brick street” event exists in the graph, so the exact crossing time cannot be confirmed. The closest evidence is a brick-paved sidewalk from 7.5–22.4s (track_01077), a zigzag brick-patterned road at 22.5s (track_03048), brown brick paving at 23.4s (track_03090), and then a concrete sidewalk next to brick pavement from 23.75–36.4s (track_03107). If that sequence marks the crossing, it occurred roughly 22.4–23.8s into the clip—approximately 10:00:17–10:00:19 if the clip starts at 09:59:55. Later brick pavement at 74.1s (track_08319) and a brick-paved crosswalk/sidewalk at 81.6s (track_09349) are separate sightings, not an explicitly recorded crossing.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.91",
+          "answer": "无法确定穿越砖面街道的时间。图证据中未检索到“穿越街道”事件；仅识别到一条棕色砖铺人行道（track_01102，约 7.5–22.375 秒），这不足以证明曾穿越砖面街道。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.91",
+          "answer": "证据不足以确定你是否穿过了砖砌街道。图中仅在约30.125–39.875秒记录了“之字形砖纹人行道”，以及在约34.25–42.875秒记录了邻近砖砌步道的水泥人行道，但没有街道穿越事件或可确认的过街时刻。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=2.91",
+          "answer": "无法确定具体穿越时刻。检索到的证据没有“cross street”或“brick street”事件；只看到砖铺人行道/铺装轨迹 track_01119（约7.5–22.375秒）、track_03203（约23.75–40.375秒）和 track_09125（约79–89秒），以及沥青/混凝土道路轨迹 track_00098（约0.875秒）、track_00480（约3.125秒）。这些只能说明出现过砖铺路面，不能证明已横穿砖面街道，因此无法给出穿越时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 19,
+      "id": "MEDIUM_c6c87c47-04c3-44ca-a1be-053153b740c5",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 09:58:33. The current time is 2023-01-16 10:03:14 and you are located at [-1.21, -0.9, -0.05].\nWhere is the nearest bike rack that is not empty?",
+      "answers": {
+        "position": [
+          -25.409017133333336,
+          37.77082069999999,
+          -1.5545138
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-25.409017133333336, 37.77082069999999, -1.5545138]",
+          "answer": "无法确定最近的“非空”自行车架的位置：图中证据只识别出一个停放有自行车的车架（约 4.875–5.0 秒，track_00632“Bicycles parked at bike rack”，并见 track_00674“Metal bike racks”），且它靠近建筑 track_00182 和垃圾桶 track_00634；但证据没有给出该车架相对于当前位置 [-1.21, -0.9, -0.05] 的坐标或距离，因此不能判断它是否为最近者。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-25.409017133333336, 37.77082069999999, -1.5545138]",
+          "answer": "The exact nearest non-empty bike rack cannot be determined from the provided evidence: there are no rack coordinates or distances relative to [-1.21, -0.9, -0.05], and the 100.125-second graph does not establish a position at the stated current time. The evidence does show non-empty bike racks: bicycles are parked at a bike rack near the building/sidewalk around 4.875–6.75 s (track_00654, track_00814, track_00867, track_00870), with additional metal bike-rack observations around 6.875–7.875 s (track_01028, track_01083, track_01204).",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-25.409017133333336, 37.77082069999999, -1.5545138]",
+          "answer": "无法根据现有证据确定最近的非空自行车架位置。场景图只覆盖从 09:58:33 起的约 100.125 秒（至约 10:00:13），未覆盖当前 10:03:14 的姿态 [-1.21, -0.9, -0.05]。图中可见的非空车架集中在约 4.875–6.75 秒：track_00555 显示“Bicycles parked at bike rack”，track_00594 标注“Metal bike racks”，track_00668、track_00762、track_00764 显示自行车停放在车架中；较早的 track_00046 虽标注“Metal bike rack on sidewalk”，但未显示其有自行车。证据未给出这些车架的坐标或与当前位置的距离，因此无法判断哪一个最近。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-25.409017133333336, 37.77082069999999, -1.5545138]",
+          "answer": "无法仅凭现有证据确定[-1.21,-0.9,-0.05]附近哪一个是最近的。可确认的非空车架证据是：track_00670 在约4.875–5.0秒被标注为“Bicycles parked at bike rack / in metal racks”，对应 clip_004 约4.0–5.125秒及 clip_005 约5.0–6.125秒；track_10603 在88.25秒被标注为带自行车的金属车架；track_01231 在7.875秒是金属车架，且 rel_01492、rel_01521 显示附近有自行车，但“near”不等于自行车停在架内。由于证据没有车架坐标、距离或当前位置到各车架的对应轨迹，且视频时长仅100.125秒，不能把4分41秒的经过时间直接映射到这些观测，因此不能可靠判断“最近”的非空车架。",
+          "tool_calls": 7,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 20,
+      "id": "MEDIUM_254c3f52-e4ed-4828-ba85-42a500ff8676",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:56:42. The current time is 2023-01-16 09:58:46 and you are located at [-105.01, 120.24, -3.27].\nWhen were you in the atrium with the red couches?",
+      "answers": {
+        "text": [
+          "1.76 minutes ago"
+        ],
+        "time": 1.76
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "解析 ✓ 误差 0.56",
+          "parsed": true,
+          "correct": null,
+          "abs_error": 0.56,
+          "l2_error": null,
+          "prediction": 1.2,
+          "reason": "pred=1.2 gt=1.76",
+          "answer": "You were among the red couches at about 09:57:33–09:57:35 (Video time ≈51.5–52.5 s: 09:56:42 start + ≈51.5–52.5 s). The evidence identifies red lobby sofas/couches around 52.375 s and red cushions at 52.375–52.5 s, within indoor bench/chair/cushion scenes around 51–53 s. It does not explicitly label the space as an “atrium,” so that identification is inferred from the lobby-like indoor setting rather than directly stated.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "解析 ✓ 误差 0.55",
+          "parsed": true,
+          "correct": null,
+          "abs_error": 0.5516669999999999,
+          "l2_error": null,
+          "prediction": 1.208333,
+          "reason": "pred=1.208333 gt=1.76",
+          "answer": "约在开始移动后 51.5 秒（视频相对时间），即 2023-01-16 09:57:33–09:57:34 左右。证据是 track_05983 在第 412 帧/51.5 秒被标为“Red couch”，同一帧 frame:412 还显示室内瓷砖地面、桌椅、玻璃窗和红色坐垫，符合室内休息区场景。但图中没有明确标注“atrium”，也没有其他红沙发的观测，因此只能确定这一采样时刻，无法确定停留区间。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.76",
+          "answer": "无法确定。检索到的图证据中没有出现中庭或红色沙发；相关查询均未返回匹配节点。现有节点主要描述室外建筑、人行道、树木、自行车和消防栓等（例如 clip_000–clip_007、track_00137、track_00186），因此无法判断你在何时到过有红色沙发的中庭。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.76",
+          "answer": "无法确定。本次检索到的图证据中没有出现“atrium”或“红沙发/沙发”节点，不能据此判断何时在有一排红沙发的室内中庭。室外场景中仅检索到红色单人椅：track_02632（约18.25秒，“Red chair in middle of road”）、track_02706（约18.75秒，“Red metal chair”）、track_02888（约20.125秒，“Metal chair in red box”），这些不是红沙发，也不是中庭证据。证据不足以回答该时间问题。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 21,
+      "id": "SHORT_39a4eb19-b64e-4289-abcf-92ea6c3debba",
+      "type": "duration",
+      "question": "You started moving at 2023-01-16 09:58:33. The current time is 2023-01-16 09:59:55 and you are located at [-70.33, 92.86, -2.26].\nHow long have you been outside?",
+      "answers": {
+        "text": [
+          "1.0 minutes"
+        ],
+        "duration": 1.0
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.0",
+          "answer": "若“outside”从你开始移动时算起，到当前时间是 82 秒，即 1 分 22 秒（09:58:33→09:59:55）。图证据显示画面主要包含建筑外墙、窗户、人行道、树木、路灯和汽车等室外街道元素，例如 clip_000（0–1.125 秒）和 clip_080（80–81.125 秒），track_03107 记录了约 23.75–36.375 秒的人行道。但检索结果中没有“进入/离开室内”事件，也没有明确记录你开始处于室外的时刻，因此 82 秒只能作为从开始移动起算的时长，无法确认为实际在室外的时间。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "解析 ✓ 误差 0.37",
+          "parsed": true,
+          "correct": null,
+          "abs_error": 0.3666666666666667,
+          "l2_error": null,
+          "prediction": 1.3666666666666667,
+          "reason": "pred=1.3666666666666667 gt=1.0",
+          "answer": "82 秒（1 分 22 秒），即从 09:58:33 到 09:59:55。图证据显示采样片段全程为室外街景：开头 clip_000（0–1.125 秒）包含建筑、长椅和门，末尾 clip_099（99–100 秒）包含建筑、长椅、门和人行道，track_01102（7.5–22.375 秒）也标注了砖铺人行道。证据未直接记录具体的出门时刻或室内外转换事件，因此该时长是按“开始移动时已在室外”计算。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "解析 ✓ 误差 0.37",
+          "parsed": true,
+          "correct": null,
+          "abs_error": 0.3667,
+          "l2_error": null,
+          "prediction": 1.3667,
+          "reason": "pred=1.3667 gt=1.0",
+          "answer": "82秒（1分22秒），即09:58:33至09:59:55的间隔。图证据显示视频片段为室外街景，出现建筑、人行道、树木、街道标志、自行车和消防栓等实体（如clip_000至clip_007，约0–8秒；track_10227、frame:760约95秒），未检索到室内走廊或房间证据；但图证据不能直接确认09:58:33就是进入室外的时刻，以上时长按你所说的“开始移动”即为室外起点计算。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "kalman_reid": {
+          "outcome": "解析 ✓ 误差 0.37",
+          "parsed": true,
+          "correct": null,
+          "abs_error": 0.3666666666666667,
+          "l2_error": null,
+          "prediction": 1.3666666666666667,
+          "reason": "pred=1.3666666666666667 gt=1.0",
+          "answer": "从 09:58:33 到 09:59:55 共 82 秒（1 分 22 秒）。若以开始移动时即已在室外计算，则已在室外约 82 秒。现场图证据中，track_09125 在 79.0–89.0 秒显示室外铺装人行道，与当前约 82 秒时刻相符；clip_000 也显示建筑外部、长椅和门等室外场景。但检索到的证据没有明确记录“从室内走出门”的事件，因此无法仅凭图证据确认室外状态恰好始于 09:58:33。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 22,
+      "id": "SHORT_37a3097f-a357-4af3-8a84-244e1b767ddf",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 09:58:49. The current time is 2023-01-16 10:00:04 and you are located at [-63.15, 92.12, -2.13].\nWhen did you leave the building?",
+      "answers": {
+        "text": [
+          "1.11 minutes ago"
+        ],
+        "time": 1.11
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.11",
+          "answer": "视频中看不到“离开建筑”的动作：从开头 clip_000（0.0–1.125 秒）起，画面就已是室外建筑外立面的视角（window、building、door、pole 等，均为室外观察），clip_001（1.0–2.125 秒）也仍是窗、门、灭火栓等外部元素，而 event_00001 在 3.125 秒只记录到门与门框接触，并非人穿过门离开。由于视频起点即 2023-01-16 09:58:49，而 0 秒时已在建筑外，可判断离开发生在这段录制之前（早于 09:58:49），但具体离开时刻没有被这段视频记录，无法给出精确时间。另外 clip_048（48.0–49.125 秒）中出现 person 与门、门垫同框，但那只是室外门前的画面，不能证明此时才离开建筑。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.11",
+          "answer": "无法根据给出的图证据确定离开建筑的具体时间。检索没有返回“离开建筑/出口/走出”事件（total=0）；仅有门和建筑相关片段，例如 clip_000（0.0–1.125 秒，含 building、door）、clip_016（16.0–17.125 秒，含 building、door）、clip_020（20.0–21.125 秒，含 person、door）以及建筑跟踪 track_00183（1.125–9.375 秒）、track_04188（33.5–42.875 秒）。这些只能说明画面中出现过门、建筑和人物，不能证明何时离开建筑。视频总时长约 100.125 秒，也没有证据把该事件对应到 2023-01-16 的具体时刻。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.11",
+          "answer": "无法根据现有图证据确定离开建筑物的时间。检索“exit/leave”相关事件返回 0 个节点；clip_000–clip_003（约 0–4.1 秒）仅显示建筑、门、窗等室外场景，clip_009（约 9–10.1 秒）虽有人物，但没有穿过门口或离开建筑的关系证据，因此不能对应到 09:58:49–10:00:04 内的具体时刻。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.11",
+          "answer": "The evidence does not establish when you left the building. The retrieved material shows building exteriors and a door during the early part of the sequence (door/building visible around 0–4 s; building tracks at 2.1–9.4 s and 34.1–42.9 s), and the only door-related event is a door touching the doorframe at 3.1 s (event_00001). Searches for exit/leave and door-passage events returned no matches, and no person-tracking event shows passage through a doorway. Therefore the exit time cannot be determined from this video evidence; the available frames are consistent with being outside near a building but do not prove a departure.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 23,
+      "id": "SHORT_31d323c2-930f-4111-85b0-d92e960ee600",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:54:38. The current time is 2023-01-16 09:55:53 and you are located at [-57.45, 195.7, -1.05].\nWhat side of the street are you driving on?",
+      "answers": {
+        "text": [
+          "I was driving on the left side of the street"
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为行驶在街道左侧，候选回答称无法判断，未给出关键事实。",
+          "answer": "无法根据现有图证据判断你行驶在街道的哪一侧。检索到的道路相关片段只显示了路面、停止标志、自行车、建筑、树木和路灯（如 frame:600，75.0 秒；frame:605，75.625 秒），其中 track_08559 仅标注为无车的铺装街道，未提供车道线、行驶方向、对向车流或自车所在车道的可靠信息；针对“road lane”和“car vehicle street”的查询也没有返回节点。因此不能确定是左侧还是右侧。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "greedy": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "官方参考答案为靠街道左侧行驶，候选回答判断为靠右侧行驶，关键事实相矛盾。",
+          "answer": "根据 09:55:53（视频约第 75 秒，frame:600）的帧证据，右侧可见人行道、建筑和行道树，其中 pavement 的检测框位于画面右侧（track_08521），因此判断车辆靠街道右侧行驶。注意：图中没有直接的车道线或行驶方向标记，这是基于右侧路缘与街景布局的推断。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为在街道左侧行驶，候选回答称无法确定，未给出关键事实且与参考答案不一致。",
+          "answer": "无法确定。现有证据（约 75 秒的 frame:600、74–76 秒的片段及建筑/人行道跟踪节点）只显示建筑、人行道、树木、自行车和行人，没有显示道路车道、车辆朝向或道路中心线，无法判定是在街道左侧还是右侧行驶。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为左侧行驶，候选回答称无法确定，未给出关键事实。",
+          "answer": "无法确定你行驶在街道的哪一侧。现有图像证据只显示人行道、建筑、树木、自行车和街道设施等街景元素，没有显示道路车道、行驶方向或车辆相对道路中心线的位置，因此不能据此判断左侧或右侧。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        }
+      }
+    },
+    {
+      "index": 24,
+      "id": "SHORT_bbfb623d-89d7-4698-9e91-be03c2720fc8",
+      "type": "time",
+      "question": "You started moving at 2023-01-16 10:01:14. The current time is 2023-01-16 10:02:50 and you are located at [0.84, 13.73, -0.37].\nWhen did you get off of the brick sidewalk?",
+      "answers": {
+        "text": [
+          "1.41 minutes ago"
+        ],
+        "time": 1.41
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "解析 ✓ 误差 0.18",
+          "parsed": true,
+          "correct": null,
+          "abs_error": 0.18499999999999983,
+          "l2_error": null,
+          "prediction": 1.225,
+          "reason": "pred=1.225 gt=1.41",
+          "answer": "You likely stepped off the brick sidewalk at about 10:01:36–10:01:37, i.e. roughly 22.4–23.3 seconds after you started moving. The brick sidewalk is still recorded at 22.375s (frame:179, track_01077), while by 23.25s the scene shows a concrete sidewalk and asphalt road (frame:186); the concrete-sidewalk track begins at 23.75s (track_03107). The exact transition instant between 22.375s and 23.25s is not directly observed.",
+          "tool_calls": 6,
+          "get_frame_calls": 3
+        },
+        "greedy": {
+          "outcome": "解析 ✓ 误差 0.19",
+          "parsed": true,
+          "correct": null,
+          "abs_error": 0.19333333333333313,
+          "l2_error": null,
+          "prediction": 1.2166666666666668,
+          "reason": "pred=1.2166666666666668 gt=1.41",
+          "answer": "Approximately 23 seconds after you started moving, i.e. around 10:01:37. The brick sidewalk track is last observed at 22.375 s, and the gray concrete sidewalk track begins at 23.75 s; frame 180 at 22.5 s shows both brick and concrete-block paving. This is a transition window rather than a directly observed step-off event, so the exact instant is uncertain by roughly 1–1.5 s.",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.41",
+          "answer": "图证据没有记录到确切的“下砖路”瞬间。砖砌人行道跟踪最后出现在约21.9秒（track_02780/track_02738，约10:01:36）；从约30.1秒起出现带混凝土人行道属性的路面跟踪（track_03583，约10:01:44；track_04077在34.25秒起明确为混凝土人行道）。因此你大约在10:01:36至10:01:44之间离开了砖砌人行道，无法从现有证据精确到具体一步。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=1.41",
+          "answer": "No explicit “step off” event is recorded. The closest graph evidence is the appearance of the adjacent concrete sidewalk at about 34.25 s (track_04419, starting 34.25 s), while the brick-patterned sidewalk track (track_03203) remains observed until about 40.38 s. This suggests you left the brick sidewalk between roughly 34.3 s and 40.4 s after starting, i.e. about 10:01:48–10:01:54; a precise transition time cannot be confirmed from the evidence.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 25,
+      "id": "SHORT_f20ba66d-74e4-4e2e-9a91-ac2576f16e0a",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 10:02:14. The current time is 2023-01-16 10:03:21 and you are located at [-0.34, 0.06, -0.01].\nWhere did you see a red fire hydrant?",
+      "answers": {
+        "position": [
+          -0.05857329032258064,
+          19.54602912903226,
+          -0.4581363870967742
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-0.05857329032258064, 19.54602912903226, -0.4581363870967742]",
+          "answer": "The red fire hydrant was seen near a brown brick building, on or beside the sidewalk/curb. At about 1.1 s it is described as a red hydrant in the parking lot (track_00140, 1.125 s); at about 1.25–1.4 s it is described as being on the sidewalk near the building (track_00190, 1.25 s; track_00235, 1.375 s); and at about 1.75 s as a red metal hydrant on the sidewalk near the curb (track_00324, 1.75 s), near the building and a trash can (rel_00358, rel_00362). The evidence does not establish a precise map-level position beyond these scene descriptions.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-0.05857329032258064, 19.54602912903226, -0.4581363870967742]",
+          "answer": "The red fire hydrant was seen at several points along the route, mostly at the start and again near the end. Around 1.1 s it appears in a parking-lot area near the brick building (track_00142, frame 9 / 1.125 s). At about 1.75 s it is on the sidewalk near the curb, beside a concrete building and near a trash can (track_00328, rel_00358, rel_00362, frame:14 / 1.75 s); nearby single-frame detections at 1.25–1.875 s describe it on the sidewalk near a building and as a red metal hydrant (track_00191, track_00236, track_00286, track_00347). At 8.25 s it is described as in front of a building, near a tree and light poles (track_01265, rel_01656, rel_01657). Later, around 85.75–87.0 s, detections report it on the sidewalk near a building, in the middle of the street, and in front of a wall (track_10139, track_10150, track_10160, track_10255, track_10318). These are model-estimated single-frame or short detections, so whether the later sightings are the same hydrant cannot be confirmed from the graph alone.",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-0.05857329032258064, 19.54602912903226, -0.4581363870967742]",
+          "answer": "I saw red fire hydrants near the building: a red hydrant in the parking lot beside the building at about 1.1s (track_00137), red hydrants on the sidewalk near the building/wall around 1.25–1.75s (track_00186, track_00282), and another red hydrant in front of a building at about 8.25s (track_01133). The evidence does not give their exact position relative to your current coordinates.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-0.05857329032258064, 19.54602912903226, -0.4581363870967742]",
+          "answer": "从 2023-01-16 10:02:14 出发至当前 10:03:21 已过去约 67 秒。在此前已发生的画面中，红色消防栓出现在路线开头附近：约 1.1–1.4 秒时位于建筑旁的人行道/停车场边，约 8.25 秒时位于建筑前的人行道。因此，可以认为是在起点附近、沿建筑一侧的人行道上看到的。",
+          "tool_calls": 4,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 26,
+      "id": "SHORT_a29d9195-acc1-46ea-a225-95816e21e802",
+      "type": "text",
+      "question": "You started moving at 2023-01-16 09:58:58. The current time is 2023-01-16 09:59:55 and you are located at [-70.33, 92.86, -2.26].\nWhich direction did you turn after leaving the building?",
+      "answers": {
+        "text": [
+          "I turned left after driving off the sidewalk"
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "候选回答称证据不足、无法判断转向方向，未给出官方参考答案中的“左转”这一关键事实。",
+          "answer": "证据不足以确定离开建筑后转向哪一方向。检索结果中没有任何“turn”事件（turn 查询 total=0），也没有“leave building door exit”事件（total=0）；现有图证据主要是建筑、窗户、门、栏杆、路面、树木和自行车的静态节点与关系（如 clip_000 0.0–1.125 秒、frame:0、frame:20 2.5 秒），没有记录到人的移动轨迹或离开建筑后的朝向变化，因此无法判断左转、右转或直行。",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "greedy": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为左转，候选回答称证据不足无法判断，未给出关键方向且与参考答案矛盾。",
+          "answer": "证据不足以判断。图中仅记录了建筑、窗户、门、自行车、人行道和树木等场景实体（例如 clip_000–clip_009，约 0–10.125 秒；track_00183，约 1.125–9.375 秒），没有记录离开建筑的动作，也没有记录离开后向左或向右转弯的事件；因此无法确定转弯方向。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "候选回答称证据不足、无法判断转向方向，缺少官方参考答案中的关键事实“左转”。",
+          "answer": "证据不足，无法判断。检索“turn left right direction”未返回任何转向事件节点；现有图证据仅显示建筑、门、窗、自行车和人行道等（如 clip_000 0–1.125s、clip_001 1–2.125s、clip_002 2–3.125s，以及 track_00139 建筑 1.125–9.375s），没有记录离开建筑后的朝向变化或左转/右转动作，因此不能确定转向方向。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "参考答案明确为左转，候选回答称无法确定方向，缺少关键事实且与之矛盾。",
+          "answer": "The available evidence does not show which direction you turned after leaving the building. Early clips show a building and door area (clip_000, 0–1.125 s; clip_003, 3–4.125 s), and event_00001 records the door touching the doorframe at 3.125 s, but these observations do not capture departure or a subsequent left/right turn. Searches for turn and leaving/exiting events returned no matches, so the direction cannot be determined from the graph evidence.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 27,
+      "id": "SHORT_103d708a-b002-415c-ab49-ff02f654c490",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 10:02:35. The current time is 2023-01-16 10:03:05 and you are located at [1.11, -0.21, -0.01].\nDid you see a red fire hydrant?",
+      "answers": {
+        "text": [
+          "yes",
+          "yes"
+        ],
+        "binary": "yes"
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "yes",
+          "reason": "pred=yes gt=yes",
+          "answer": "是。开始移动后的前 30 秒内，图证据显示看到了红色消防栓：在 1.125 秒的 frame:9 中检测到 track_00140（“Red fire hydrant in parking lot”），并与建筑 track_00182 存在 near 关系（rel_00146）；clip_001（1.0–2.125 秒）也列出了 fire hydrant。随后 1.25 秒 track_00190、1.375 秒 track_00235、1.625 秒 track_00283、1.875 秒 track_00341、2.0 秒 track_00343 和 2.125 秒 track_00349 也标为红色或金属消防栓；8.25 秒的 track_01239 还标为“Red fire hydrant in front of building”。这些均在 10:02:35 至 10:03:05 的移动窗口内。注意这些是单帧检测估计，缺少观测不等于未出现。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "yes",
+          "reason": "pred=yes gt=yes",
+          "answer": "Yes. Within the queried 30-second window (10:02:35–10:03:05), a red fire hydrant was observed about 1.1–1.9 seconds after movement began. clip_001 (1.0–2.125s) includes a fire hydrant, and track_00142, track_00191, track_00236, track_00286, and track_00328 describe it as red, then red metal, near a sidewalk/curb and building. Later red-hydrant tracks around 94.5–98.25s are outside this window and are not needed for the answer.",
+          "tool_calls": 5,
+          "get_frame_calls": 0
+        },
+        "min_cost_flow_global": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "yes",
+          "reason": "pred=yes gt=yes",
+          "answer": "是。起步后的前2秒内可见红色消防栓：clip_001（约1.0–2.125秒）识别到消防栓；track_00186（约1.25–1.625秒）标为“红色人行道消防栓/红色金属消防栓”，track_00282（约1.75秒）标为“路缘旁人行道上的红色金属消防栓”。这些都在起步后30秒范围内，因此可以确认看到了红色消防栓。证据来自图节点标注，并非直接画面观测，且未提供其与当前位置坐标的精确对应关系。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "yes",
+          "reason": "pred=yes gt=yes",
+          "answer": "是的，在开始移动后的前30秒内看到了红色消防栓。直接图证据显示：在约1.125秒处检测到“停车场里的红色消防栓”（track_00140）；约1.25秒处检测到“建筑旁人行道上的红色消防栓”（track_00189），并与附近建筑存在“near”关系（rel_00206、rel_00207）；随后约1.375–1.875秒还有多处红色消防栓检测（track_00234、track_00282、track_00328、track_00345），clip_001（1.0–2.125秒）的摘要也包含fire hydrant。约8.25秒处另有“建筑前的红色消防栓”（track_01293）。这些是检测器在不同采样帧上的记录，不能仅凭节点编号断定它们是否为同一个消防栓；15.625秒处另见一个灰色消防栓（track_02356），并非红色，不计入回答。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 28,
+      "id": "SHORT_426931a9-038a-48a3-a27b-0f7b12948a81",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 10:00:23. The current time is 2023-01-16 10:01:35 and you are located at [-53.1, 42.26, -2.22].\nDid you see any bicyclists?",
+      "answers": {
+        "text": [
+          "yes",
+          "yes"
+        ],
+        "binary": "yes"
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "yes",
+          "reason": "pred=yes gt=yes",
+          "answer": "Yes. Within the 72-second interval, graph evidence at about 4.25 s (frame 34) labels track_00529 as “Two people riding bicycles side by side,” indicating bicyclists were seen. Parked bicycles were also recorded around 4.0–4.375 s (track_00502, track_00551, track_00560). Caveat: track_00529 has only one observation, and no separate person/cyclist track confirms the riders, so this rests on a single-frame model estimate.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "greedy": {
+          "outcome": "✓",
+          "parsed": true,
+          "correct": true,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "yes",
+          "reason": "pred=yes gt=yes",
+          "answer": "Yes. Around 4.25 seconds into the video, track_00551 is annotated as “Two people riding bicycles side by side,” with frame:34 and clip_004 (4.0–5.125 s) providing supporting bicycle/handlebar/wheel evidence. This suggests two bicyclists were seen briefly. However, there is no dedicated “bicyclist” entity track (the bicyclist query returned zero), and the detection is based on a single sampled observation, so the evidence is limited; nearby parked bicycles at about 4.0–4.375 s should not themselves be counted as bicyclists.",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "no",
+          "reason": "pred=no gt=yes",
+          "answer": "在检索到的视频证据中，没有看到骑行者（bicyclists）；只看到停放的自行车和步行/穿着的行人。例如约4–5秒出现自行车及车轮，5.25秒有自行车停在建筑旁，7.25秒有停放的自行车；约9秒仅见行人走过建筑。专门查询“bicyclist riding bicycle person”返回0条，但不能据此绝对证明整个画面从未出现骑行者。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": false,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=yes",
+          "answer": "有疑似证据：轨迹 track_00571 在约 4.25 秒标注为“两名并排骑自行车的人”，其子节点 track_00577 是约 4.25–4.375 秒的自行车轮；片段 clip_004（约 4.0–5.125 秒）也检测到 bicycle 和 wheel。但该骑行标签只有一次观测，不能确认是持续骑行、人数或具体动作；其余 bicycle 节点多为停放在建筑附近的自行车，且“bicyclist”实体查询无结果，因此只能说明可能看到了骑行者，证据不足。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 29,
+      "id": "SHORT_b928a4aa-a1fb-4161-ad8c-78e6f1e78eca",
+      "type": "position",
+      "question": "You started moving at 2023-01-16 10:00:38. The current time is 2023-01-16 10:02:17 and you are located at [-14.58, 36.58, -1.31].\nWhere did you see the sculpture with the hanging boats?",
+      "answers": {
+        "position": [
+          -56.08268643333333,
+          80.65901996666668,
+          -2.139001066666667
+        ]
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "The evidence does not show a sculpture with hanging boats, so its location cannot be determined. Searches for “sculpture hanging boats,” “boat sculpture,” “boat,” and “ship” returned no nodes. The graph only contains other sculptures—e.g., a metallic sculpture with multiple arms at 13.625–13.75 s (track_02081), abstract metal sculptures at 71.75 s (track_08001) and 72.5 s (track_08083), a propeller-like sculpture at 73.375 s (track_08208), and an abstract metallic sculpture at 76.5 s (track_08653)—none described as having hanging boats. No graph evidence links any sculpture to the stated position [-14.58, 36.58, -1.31].",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "我无法确认你看到的“悬挂着船只的雕塑”在哪里：本次检索到的图中没有任何节点被标注为 boat／船，也没有任何雕塑带有“悬挂船只”这一属性（以 boat、sculpture hanging boats 检索均无匹配）。可检索到的雕塑类节点只是多种金属抽象雕塑：例如约 13.6–13.75 秒出现、带多条臂和一块标牌的金属雕塑（track_02115，frame:114 附近），约 73.4 秒被描述为类似飞机螺旋桨的抽象金属雕塑（track_08256），以及约 76.5 秒的棱角不规则金属雕塑（track_08701）。这些描述都不包含“悬挂的船只”，因此不能据此回答地点；仅凭当前定位坐标和片段时长也无法反推出该雕塑的位置。",
+          "tool_calls": 6,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "依据本次检索到的图证据，无法确定你看到“悬挂着小船的雕塑”的具体地点。原因有三：第一，查询“boat”在该视频的图节点中返回 0 个结果，查询“boat sculpture”和“sculpture hanging boats”也都返回 0 个结果，说明没有节点标注出小船；第二，查询“hanging”返回的对象中没有小船，只有窗帘（track_00645，约5.25s）、灯罩或街灯（track_01506、track_01514、track_01549，约11.1–11.75s）、布料（track_01916，约13.375s）、吊灯（track_02012，约14.25s）、横幅（track_02303约17.375s、track_02897与track_02901约22.6s）以及树上的金属铃（track_02782，约21.6s）；第三，检索到的雕塑类节点均未描述为“悬挂小船”，只能作为候选出现时段：track_01935（约13.6–13.75s，多臂金属雕塑并带标牌）、track_07810（约73.375s，类似飞机螺旋桨的抽象金属雕塑）、track_08203（约76.5s，多角度不规则金属雕塑）、track_08604（约79.5s）、track_08650（约79.9–80.25s，细长形金属雕塑）、track_08713（约80.5–80.6s，曲线形金属雕塑）。此外，这些节点只有视频内时间，没有与当前位置[-14.58, 36.58, -1.31]或导航坐标关联的地点信息，因此不能回答“在哪里”。如需定位，建议补充能直接描述“悬挂小船”的图像证据或其所在时段。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "kalman_reid": {
+          "outcome": "未解析",
+          "parsed": false,
+          "correct": null,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=[-56.08268643333333, 80.65901996666668, -2.139001066666667]",
+          "answer": "无法可靠确定其具体位置：检索证据中没有出现“boat（船）”实体，也没有任何雕塑被标注为悬挂船只。可确认的雕塑证据包括约 13.625–13.75 秒出现的大型多臂金属雕塑并带标牌，以及约 71.75–73.375 秒在现代玻璃/金属建筑附近出现的抽象金属雕塑；但无法确认其中哪一座悬挂着船只，也无法从现有证据映射到具体地点。",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    },
+    {
+      "index": 30,
+      "id": "SHORT_21548fa5-15ca-4f06-923e-a99b0fb2253a",
+      "type": "binary",
+      "question": "You started moving at 2023-01-16 10:02:47. The current time is 2023-01-16 10:03:24 and you are located at [-0.07, 0.06, -0.0].\nAre you stopped in a loading zone right now?",
+      "answers": {
+        "text": [
+          "yes",
+          "yes"
+        ],
+        "binary": "yes"
+      },
+      "results": {
+        "hungarian": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "no",
+          "reason": "pred=no gt=yes",
+          "answer": "No—based on the available graph evidence, you are not shown stopped in a loading zone right now. At the current elapsed time (~37 seconds after starting), the scene is described by clip_036 and clip_037 as a sidewalk area with trees, poles, a street light and buildings, not a loading zone. Loading-zone signage and the associated brick building appear much later, around 96–97.75 seconds (track_10796, track_11231, track_11260, track_11306, track_11338), after the queried time. There is also no positive event evidence that you are stopped/stationary at the current time, so a stopped status cannot be confirmed.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        },
+        "greedy": {
+          "outcome": "✗",
+          "parsed": false,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": null,
+          "reason": "pred=None gt=yes",
+          "answer": "无法确认你正停在装卸区（loading zone）。根据当前场景图，全段视频中“loading zone”相关的证据只出现在第 91.0–97.75 秒：砖楼 track_10864（带 loading dock、loading zone sign、dock B）、蓝白 loading zone 标牌 track_11308（96.25 秒）、黑白标牌 track_11337（96.625 秒）、墙面文字 track_11364（96.75 秒）、loading zone sign track_11383（97.125 秒）及 track_11422（97.5 秒，写着“loading zone no parking at all times”）。你从 10:02:47 开始移动，到 10:03:24 已过 37 秒；按片段从 0 秒起算，这约对应视频第 37 秒，因此上述装卸区标识约在 10:04:18–10:04:24 才出现，属于当前时间之后。第 37 秒的帧 frame:296 与 clip_037（37.0–38.125 秒）显示的是砖铺人行道 track_04340、砖路、多根路灯杆（track_04641 等）、大树 track_04404、带拱形窗的石质/白色建筑 track_04188，没有任何 loading zone 标牌或装卸码头实体。至于“是否停下”：你给出的坐标 [-0.07, 0.06, -0.0] 距起点仅约 0.09 米，与基本静止一致（这是根据你提供的坐标推算的，图中没有自车位姿/速度节点可验证）；但即使静止，证据也不支持你正处于装卸区。",
+          "tool_calls": 4,
+          "get_frame_calls": 1
+        },
+        "min_cost_flow_global": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "no",
+          "reason": "pred=no gt=yes",
+          "answer": "No. At the current elapsed time of about 37 seconds after you started moving, the retrieved evidence at 37.0 seconds (frame:296) shows sidewalk, trees, poles, and a building, but no loading-zone sign or other loading-zone evidence. Loading-zone signage is only detected much later, around 96.25–97.5 seconds (track_10684, track_10227, frame:777), and the event search for “stop” returned no stop events. Therefore, the evidence does not support that you are currently stopped in a loading zone; it also does not show that you stopped at any point in this interval.",
+          "tool_calls": 6,
+          "get_frame_calls": 2
+        },
+        "kalman_reid": {
+          "outcome": "✗",
+          "parsed": true,
+          "correct": false,
+          "abs_error": null,
+          "l2_error": null,
+          "prediction": "no",
+          "reason": "pred=no gt=yes",
+          "answer": "No evidence shows that you are stopped in a loading zone right now. The stop query returned no stop events, and the loading-zone signs/building appear only around 91.6–97.7 seconds into the clip, whereas the current time is only about 37 seconds after you started moving. This does not establish that you are in a loading zone at the current location; the available evidence suggests not.",
+          "tool_calls": 6,
+          "get_frame_calls": 0
+        }
+      }
+    }
+  ]
+}

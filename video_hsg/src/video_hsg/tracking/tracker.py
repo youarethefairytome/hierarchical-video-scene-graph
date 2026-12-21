@@ -388,7 +388,7 @@ def _revive(
     revived_cfg["match_threshold"] = float(cfg["revive_min_score"])
     predicted = (
         [predicted_by_track[track.track_id] for track in candidates]
-        if strategy == "kalman_reid"
+        if strategy == "kalman_reid" and all(track.track_id in predicted_by_track for track in candidates)
         else None
     )
     matches = associate(candidates, entities, frame, revived_cfg, strategy, predicted)
@@ -434,13 +434,14 @@ def track_frames(
     init_th = float(cfg["init_score_threshold"])
     stats = defaultdict(float)
     kalman_states = {}
+    use_kalman = strategy == "kalman_reid" and bool(cfg.get("kalman_use_prediction", True))
 
     for frame in frames:
         if progress and frame.frame_id % 200 == 0:
             print(f"  tracking frame {frame.frame_id}/{len(frames)}", flush=True)
         active = [track for track in tracks if track.status in ("tentative", "confirmed", "lost")]
         predicted_by_track = {}
-        if strategy == "kalman_reid":
+        if use_kalman:
             revive_gap = int(cfg["revive_max_gap"])
             revive_candidates = [
                 track
@@ -470,13 +471,13 @@ def track_frames(
 
         active_boxes = (
             [predicted_by_track[track.track_id] for track in active]
-            if strategy == "kalman_reid"
+            if use_kalman
             else None
         )
         for ti, ei, total, comps in associate(active, high, frame, cfg, strategy, active_boxes):
             matched_track = active[ti]
             _update_track(matched_track, high[ei], total, min_hits)
-            if strategy == "kalman_reid":
+            if use_kalman:
                 kalman_states[matched_track.track_id] = _kalman_update(
                     kalman_states[matched_track.track_id], high[ei].bbox, frame.frame_id
                 )
@@ -487,13 +488,13 @@ def track_frames(
         remaining = [track for track in active if track.track_id not in matched_track_ids]
         remaining_boxes = (
             [predicted_by_track[track.track_id] for track in remaining]
-            if strategy == "kalman_reid"
+            if use_kalman
             else None
         )
         for ti, ei, total, comps in associate(remaining, low, frame, cfg, strategy, remaining_boxes):
             matched_track = remaining[ti]
             _update_track(matched_track, low[ei], total, min_hits)
-            if strategy == "kalman_reid":
+            if use_kalman:
                 kalman_states[matched_track.track_id] = _kalman_update(
                     kalman_states[matched_track.track_id], low[ei].bbox, frame.frame_id
                 )
@@ -510,7 +511,7 @@ def track_frames(
             tracks, pending, frame, cfg, strategy, predicted_by_track
         ):
             _update_track(track, entity, total, min_hits)
-            if strategy == "kalman_reid":
+            if use_kalman:
                 kalman_states[track.track_id] = _kalman_update(
                     kalman_states[track.track_id], entity.bbox, frame.frame_id
                 )
@@ -523,7 +524,7 @@ def track_frames(
                 continue
             track = _create_track(next_id, entity, min_hits)
             tracks.append(track)
-            if strategy == "kalman_reid":
+            if use_kalman:
                 kalman_states[track.track_id] = _kalman_initialize(entity.bbox, frame.frame_id)
             next_id += 1
 
@@ -531,7 +532,200 @@ def track_frames(
             if track.track_id not in matched_track_ids:
                 _mark_missed(track, cfg)
 
+    if strategy == "kalman_reid":
+        tracks = _stitch_kalman_tracks(frames, tracks, cfg, min_hits)
     return tracks, _finish_stats(stats)
+
+
+def _stitch_kalman_tracks(
+    frames: list[FrameGraph],
+    tracks: list[EntityTrack],
+    cfg: dict,
+    min_hits: int,
+) -> list[EntityTrack]:
+    """Kalman+ReID 的轨迹级重连：对局部卡尔曼跟踪产生的碎片轨迹做一次全局语义重连。
+
+    与逐帧关联共享同一套几何、类别、属性、层次和关系权重，但在轨迹尾部与另一条
+    轨迹头部之间联合比较；几何位置使用尾部速度外推，属性使用轨迹近期属性 token，
+    层次与关系使用轨迹尾部观测。用最大权一对一匹配把碎片串成更长的轨迹。
+    """
+    if len(tracks) < 2:
+        return tracks
+    max_gap = int(cfg.get("kalman_stitch_gap", 4))
+    if max_gap <= 0:
+        return tracks
+    use_context = bool(cfg.get("kalman_stitch_context", True))
+    frame_by_id = {frame.frame_id: frame for frame in frames}
+    entity_by_key: dict[tuple[int, int], FrameEntity] = {}
+    for frame in frames:
+        for entity in frame.entities:
+            entity_by_key[(frame.frame_id, entity.local_index)] = entity
+
+    def head_entity(track: EntityTrack) -> FrameEntity | None:
+        return entity_by_key.get((track.observations[0].frame_id, track.observations[0].local_index))
+
+    # 仅比较时间上前后相邻的轨道：前一条轨迹的尾观测 -> 后一条轨迹的头观测
+    ordered = sorted(enumerate(tracks), key=lambda item: (item[1].start_frame, item[1].track_id))
+    candidates: list[tuple[int, int, float]] = []
+    for left_pos, (left_idx, left) in enumerate(ordered):
+        if not left.observations:
+            continue
+        left_last = left.observations[-1]
+        left_bbox = [float(value) for value in left_last.bbox]
+        # 用尾部最近两次观测估计速度，做 mild 外推（相机运动存在，速度权重取 0.5）
+        if len(left.observations) >= 2:
+            prev = left.observations[-2]
+            delta_frames = max(left_last.frame_id - prev.frame_id, 1)
+            vx = ((left_last.bbox[0] + left_last.bbox[2]) - (prev.bbox[0] + prev.bbox[2])) / (2 * delta_frames)
+            vy = ((left_last.bbox[1] + left_last.bbox[3]) - (prev.bbox[1] + prev.bbox[3])) / (2 * delta_frames)
+            vw = ((left_last.bbox[2] - left_last.bbox[0]) - (prev.bbox[2] - prev.bbox[0])) / delta_frames
+            vh = ((left_last.bbox[3] - left_last.bbox[1]) - (prev.bbox[3] - prev.bbox[1])) / delta_frames
+        else:
+            vx = vy = vw = vh = 0.0
+        for right_pos in range(left_pos + 1, len(ordered)):
+            right_idx, right = ordered[right_pos]
+            if not right.observations:
+                continue
+            gap = right.start_frame - left.end_frame
+            if gap <= 0:
+                continue
+            if gap > max_gap:
+                break
+            if left.canonical_label != right.canonical_label:
+                continue
+            right_head = head_entity(right)
+            if right_head is None:
+                continue
+            # 外推框（系数 0.5 抑制长间隔漂移）
+            shift = gap * float(cfg.get("kalman_stitch_velocity", 0.5))
+            dx, dy, dw, dh = vx * shift, vy * shift, vw * shift, vh * shift
+            pred = [
+                left_bbox[0] + dx,
+                left_bbox[1] + dy,
+                left_bbox[2] + dx + dw,
+                left_bbox[3] + dy + dh,
+            ]
+            frame = frame_by_id[right.start_frame]
+            boxes_a = np.asarray([pred], dtype=np.float32)
+            boxes_b = np.asarray([right_head.bbox], dtype=np.float32)
+            iou = float(pairwise_iou(boxes_a, boxes_b)[0, 0])
+            distance, center = pairwise_center(boxes_a, boxes_b, frame.width, frame.height, cfg["center_sigma"])
+            center_value = float(center[0, 0])
+            center_distance = float(distance[0, 0])
+            size = float(pairwise_size(boxes_a, boxes_b)[0, 0])
+            if not ((center_distance < float(cfg["center_gate"])) or (iou >= float(cfg["min_iou_gate"]))):
+                continue
+            attr = jaccard(left.recent_attr_tokens, right_head.attr_tokens) if use_context and float(cfg["weight_attribute"]) > 0 else 0.0
+            hier = 0.0
+            if use_context and float(cfg["weight_hierarchy"]) > 0:
+                parts = []
+                if left.parent_canonical and right_head.parent_canonical:
+                    parts.append(1.0 if left.parent_canonical == right_head.parent_canonical else 0.0)
+                if left.child_canonicals and right_head.child_canonicals:
+                    parts.append(jaccard(left.child_canonicals, right_head.child_canonicals))
+                hier = sum(parts) / len(parts) if parts else 0.0
+            rel = jaccard(left.relation_signature, right_head.relation_signature) if use_context and float(cfg["weight_relation"]) > 0 else 0.0
+            total = (
+                float(cfg["weight_iou"]) * iou
+                + float(cfg["weight_center"]) * center_value
+                + float(cfg["weight_size"]) * size
+                + float(cfg["weight_label"]) * 1.0
+                + float(cfg["weight_attribute"]) * attr
+                + float(cfg["weight_hierarchy"]) * hier
+                + float(cfg["weight_relation"]) * rel
+            )
+            if total >= float(cfg["match_threshold"]):
+                candidates.append((left_idx, right_idx, total))
+    if not candidates:
+        return tracks
+    rows = sorted({item[0] for item in candidates})
+    cols = sorted({item[1] for item in candidates})
+    if not rows or not cols:
+        return tracks
+    row_pos = {value: index for index, value in enumerate(rows)}
+    col_pos = {value: index for index, value in enumerate(cols)}
+    cost = np.zeros((len(rows), len(cols)), dtype=np.float64)
+    edge_score = {}
+    for left_idx, right_idx, total in candidates:
+        cost[row_pos[left_idx], col_pos[right_idx]] = -total
+        edge_score[(left_idx, right_idx)] = total
+    matched_rows, matched_cols = linear_sum_assignment(cost)
+    successor: dict[int, int] = {}
+    for row, col in zip(matched_rows.tolist(), matched_cols.tolist()):
+        left_idx, right_idx = rows[row], cols[col]
+        if (left_idx, right_idx) in edge_score:
+            successor[left_idx] = right_idx
+    if not successor:
+        return tracks
+    predecessors = {value: key for key, value in successor.items()}
+    chains: list[list[int]] = []
+    visited: set[int] = set()
+    for idx in range(len(tracks)):
+        if idx in predecessors or idx in visited:
+            continue
+        chain = [idx]
+        visited.add(idx)
+        cur = idx
+        while cur in successor:
+            nxt = successor[cur]
+            if nxt in visited:
+                break
+            chain.append(nxt)
+            visited.add(nxt)
+            cur = nxt
+        chains.append(chain)
+    for idx in range(len(tracks)):
+        if idx not in visited:
+            chains.append([idx])
+    chains.sort(key=lambda chain: (tracks[chain[0]].start_frame, tracks[chain[0]].track_id))
+    old_to_new: dict[str, str] = {}
+    merged_tracks: list[EntityTrack] = []
+    for number, chain in enumerate(chains, start=1):
+        members = [tracks[index] for index in chain]
+        base = members[0]
+        observations = []
+        for member in members:
+            observations.extend(member.observations)
+        observations.sort(key=lambda obs: (obs.frame_id, obs.local_index))
+        attributes: list[str] = []
+        for member in members:
+            for text in member.attributes:
+                if text and text not in attributes:
+                    attributes.append(text)
+        attributes = attributes[-8:]
+        attr_history: list[set[str]] = []
+        for member in members:
+            attr_history.extend(member.attr_history[-3:])
+        attr_history = attr_history[-3:]
+        recent_tokens: set[str] = set()
+        for part in attr_history:
+            recent_tokens |= part
+        last = members[-1]
+        track = EntityTrack(
+            track_id=f"track_{number:05d}",
+            canonical_label=base.canonical_label,
+            raw_label=base.raw_label,
+            status="confirmed" if len(observations) >= min_hits else "tentative",
+            start_frame=observations[0].frame_id,
+            end_frame=observations[-1].frame_id,
+            observations=observations,
+        )
+        track.hits = len(observations)
+        track.missed_count = 0
+        track.attributes = attributes
+        track.attr_history = attr_history
+        track.recent_attr_tokens = recent_tokens
+        track.parent_canonical = last.parent_canonical
+        track.child_canonicals = last.child_canonicals
+        track.relation_signature = last.relation_signature
+        merged_tracks.append(track)
+        for member in members:
+            old_to_new[member.track_id] = track.track_id
+    for frame in frames:
+        for entity in frame.entities:
+            if entity.track_id in old_to_new:
+                entity.track_id = old_to_new[entity.track_id]
+    return merged_tracks
 
 
 def assign_parent_tracks(frames: list[FrameGraph], tracks: list[EntityTrack]):

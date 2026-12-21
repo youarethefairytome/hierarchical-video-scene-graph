@@ -1,0 +1,366 @@
+{
+  "dataset": "navqa_seq0",
+  "video_id": "navqa_seq0",
+  "fps": 8.0,
+  "description": "基于只读 HSGG 单帧场景图（801 个采样帧）与示例视频 8 fps 时间轴编写；参考答案中的秒数为采样帧序号 / 8。不同关联算法只改变跨帧轨迹及派生的时间关系/事件，不改变单帧检测内容。",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "存在与频率",
+      "question": "整段视频的单帧检测中，出现次数最多的物体类别是什么？",
+      "reference": "窗户（window）。它在 544 个采样帧中累计出现 6354 次，是数量最多的类别。",
+      "judge_note": "答出 window/窗户即可，不要求给出精确次数。",
+      "keyword_groups": [
+        [
+          "window",
+          "窗户",
+          "窗"
+        ]
+      ]
+    },
+    {
+      "id": "q02",
+      "category": "存在与频率",
+      "question": "视频中出现了哪些交通工具类别？请至少列出三种。",
+      "reference": "自行车（bicycle）、汽车（car）和卡车（truck）都有出现；此外还有少量公交/厢式车等。",
+      "judge_note": "至少正确列出 bicycle/自行车、car/汽车、truck/卡车（或等价说法）三类中的三类；若把公交等列为补充不扣分。",
+      "keyword_groups": [
+        [
+          "自行车",
+          "bicycle",
+          "单车",
+          "bike"
+        ],
+        [
+          "汽车",
+          "car",
+          "轿车"
+        ],
+        [
+          "卡车",
+          "truck",
+          "货车",
+          "皮卡"
+        ]
+      ]
+    },
+    {
+      "id": "q03",
+      "category": "存在与频率",
+      "question": "视频中是否检测到消防栓（fire hydrant）？",
+      "reference": "是。消防栓出现在约 49 个采样帧中，时间大约从 1.12 秒到 98.38 秒。",
+      "judge_note": "必须判断为“是/检测到”；时间范围不是必需，但若提到明显错误的信息需结合上下文判断。",
+      "keyword_groups": null
+    },
+    {
+      "id": "q04",
+      "category": "存在与频率",
+      "question": "视频中是否出现了 stop sign（停车标志）？",
+      "reference": "是。stop sign 约在 27 个采样帧中出现，首次约 18.75 秒，最后一次约 77.0 秒。",
+      "judge_note": "必须判断为“是/出现”；时间范围不是必需。",
+      "keyword_groups": null
+    },
+    {
+      "id": "q05",
+      "category": "跨帧比较",
+      "question": "长椅（bench）是否在第 0 个和第 800 个采样帧都被检测到？",
+      "reference": "是。第 0 帧和第 800 帧都检测到了 bench；bench 在整段视频共 53 个采样帧中出现。",
+      "judge_note": "必须判断为“是”，两帧都有 bench。",
+      "keyword_groups": null
+    },
+    {
+      "id": "q06",
+      "category": "属性理解",
+      "question": "图数据对行人上衣颜色最常见的描述是什么？",
+      "reference": "白色衬衫（white shirt）最常见（约 63 次），明显多于蓝色或黑色上衣的描述。",
+      "judge_note": "答出白色/white（衬衫/shirt）即可。",
+      "keyword_groups": [
+        [
+          "白",
+          "white"
+        ]
+      ]
+    },
+    {
+      "id": "q07",
+      "category": "属性理解",
+      "question": "行人的属性描述中最常见的动作或姿态是什么？",
+      "reference": "行走/走路（walking），约出现 175 次，远多于站立等其它动作。",
+      "judge_note": "答出行走/walking/走路/步行均可。",
+      "keyword_groups": [
+        [
+          "行走",
+          "走路",
+          "步行",
+          "walking",
+          "走"
+        ]
+      ]
+    },
+    {
+      "id": "q08",
+      "category": "存在与频率",
+      "question": "出现最多的植物类别是什么？",
+      "reference": "树（tree）。tree 约在 443 个采样帧中出现，远多于灌木（bush）、草（grass）等。",
+      "judge_note": "答出树/tree 即可。",
+      "keyword_groups": [
+        [
+          "树",
+          "tree"
+        ]
+      ]
+    },
+    {
+      "id": "q09",
+      "category": "属性理解",
+      "question": "约 88.5 秒（第 708 个采样帧）检测到的长椅被描述成什么样的？",
+      "reference": "被描述为停车场里的灰色金属长椅（Gray metal bench in parking lot）。",
+      "judge_note": "需体现灰色、金属两个关键属性；是否提到停车场不影响正确性。",
+      "keyword_groups": [
+        [
+          "灰",
+          "gray",
+          "grey"
+        ],
+        [
+          "金属",
+          "metal"
+        ]
+      ]
+    },
+    {
+      "id": "q10",
+      "category": "时间定位",
+      "question": "人物第一次被检测到大约在第几秒？",
+      "reference": "约 8.38 秒（第 67 个采样帧）首次检测到 person。",
+      "judge_note": "答出约 8.3–8.5 秒（或第 67 帧）即可；仅给约 8 秒也可视为一致。",
+      "keyword_groups": [
+        [
+          "8.3",
+          "8.4",
+          "8.38",
+          "8.37",
+          "8.5",
+          "8秒",
+          "八秒",
+          "67",
+          "frame 67",
+          "第67",
+          "第 67"
+        ]
+      ]
+    },
+    {
+      "id": "q11",
+      "category": "时间定位",
+      "question": "人物最后一次被检测到大约在第几秒？",
+      "reference": "约 98.62 秒（第 789 个采样帧）。",
+      "judge_note": "答出约 98.5–98.7 秒（或第 789 帧）即可。",
+      "keyword_groups": [
+        [
+          "98.6",
+          "98.5",
+          "98.62",
+          "98.63",
+          "98.7",
+          "789"
+        ]
+      ]
+    },
+    {
+      "id": "q12",
+      "category": "时间定位",
+      "question": "自行车最早和最晚被检测到大约分别在什么时候？",
+      "reference": "最早约 4.0 秒（第 32 个采样帧），最晚约 97.0 秒（第 776 个采样帧）。",
+      "judge_note": "两个时间都要覆盖：约 4 秒和约 97 秒。",
+      "keyword_groups": [
+        [
+          "4.0",
+          "4秒",
+          "第32",
+          "32",
+          "第 32"
+        ],
+        [
+          "97",
+          "776"
+        ]
+      ]
+    },
+    {
+      "id": "q13",
+      "category": "时间定位",
+      "question": "椅子（chair）主要出现在哪段时间？",
+      "reference": "约 49.0 秒到 60.1 秒之间（第 392–481 个采样帧）。",
+      "judge_note": "时间范围大致为 49 秒至 60 秒；若答成 49–60 秒、47–65 秒等过宽范围但包含正确区间，请谨慎判定，最好要求明确起止接近 49 与 60。",
+      "keyword_groups": [
+        [
+          "49",
+          "392"
+        ],
+        [
+          "60",
+          "481"
+        ]
+      ]
+    },
+    {
+      "id": "q14",
+      "category": "时间定位",
+      "question": "约 58.75 秒到 65.75 秒的室内场景中，墙上出现了哪类装饰物？",
+      "reference": "画作/壁画（painting），在约 10 个采样帧中被检测到。",
+      "judge_note": "答出画作/壁画/painting/装饰画即可。",
+      "keyword_groups": [
+        [
+          "画",
+          "painting",
+          "壁画",
+          "装饰画"
+        ]
+      ]
+    },
+    {
+      "id": "q15",
+      "category": "时间定位",
+      "question": "约 26.6 秒和 37.5 秒各出现的一辆大型白色车辆被标注为什么？",
+      "reference": "公交车/大巴（bus）。第 213 个采样帧（约 26.6 秒）标注为停在楼前的大型白色公交（Large white bus），第 300 个采样帧（约 37.5 秒）标注为带黑色车窗的大型白色车辆/公交。",
+      "judge_note": "答出公交车/大巴/bus 即可。",
+      "keyword_groups": [
+        [
+          "公交",
+          "大巴",
+          "巴士",
+          "bus"
+        ]
+      ]
+    },
+    {
+      "id": "q16",
+      "category": "关系与事件",
+      "question": "整段视频最常出现的空间关系是什么？",
+      "reference": "near（靠近/在附近），无论按帧内关系还是时间聚合关系统计都数量最多。",
+      "judge_note": "答出 near/靠近/附近即可。",
+      "keyword_groups": [
+        [
+          "near",
+          "靠近",
+          "附近",
+          "临近"
+        ]
+      ]
+    },
+    {
+      "id": "q17",
+      "category": "关系与事件",
+      "question": "窗户与建筑之间在层次图里是什么关系？",
+      "reference": "建筑包含/带有窗户（building has window），反过来窗户是建筑的一部分/附属（window part_of building）。",
+      "judge_note": "体现 part_of/has/属于/部件/包含中任意一种正确方向即可。",
+      "keyword_groups": [
+        [
+          "部件",
+          "部分",
+          "属于",
+          "附属",
+          "part_of",
+          "包含",
+          "has"
+        ]
+      ]
+    },
+    {
+      "id": "q18",
+      "category": "关系与事件",
+      "question": "动态事件中数量最多的一种是什么？",
+      "reference": "wearing（穿着），约 409 个事件，远多于 parked、holding、touching 等。",
+      "judge_note": "答出 wearing/穿着/穿戴即可；数量不必精确。",
+      "keyword_groups": [
+        [
+          "wearing",
+          "穿着",
+          "穿戴",
+          "穿衣"
+        ]
+      ]
+    },
+    {
+      "id": "q19",
+      "category": "关系与事件",
+      "question": "“parked（停放）”事件主要涉及哪类主体，通常停在什么旁边？",
+      "reference": "主体以自行车（bicycle/bike）为主，其次有车/卡车等；停放对象主要是建筑（building），即停在建筑旁/前。",
+      "judge_note": "需答出自行车/车辆类主体和建筑旁边两个要点。",
+      "keyword_groups": [
+        [
+          "自行车",
+          "bicycle",
+          "单车",
+          "bike"
+        ],
+        [
+          "建筑",
+          "building",
+          "楼",
+          "大楼"
+        ]
+      ]
+    },
+    {
+      "id": "q20",
+      "category": "关系与事件",
+      "question": "“walking_past（走过）”事件的主体通常是什么？",
+      "reference": "行人（person），约 35 个事件中绝大多数主体是 person（包括 men、two women 等行人）。",
+      "judge_note": "答出行人/人/person 即可。",
+      "keyword_groups": [
+        [
+          "person",
+          "行人",
+          "人"
+        ]
+      ]
+    },
+    {
+      "id": "q21",
+      "category": "关系与事件",
+      "question": "“holding（拿着）”事件中，行人主要拿着什么？",
+      "reference": "纸张（papers/paper）最多，约 7–8 次；另有扶手/车把等对象。",
+      "judge_note": "答出纸张/paper/papers 即可；若补充其它次要对象不扣分。",
+      "keyword_groups": [
+        [
+          "纸",
+          "paper"
+        ]
+      ]
+    },
+    {
+      "id": "q22",
+      "category": "单帧查询",
+      "question": "第 0 个采样帧（0 秒）中各检测到了多少扇窗户、多少栋建筑、多少扇门和多少张长椅？",
+      "reference": "窗户 window 12、建筑 building 4、门 door 4、长椅 bench 2（共 22 个实体）。",
+      "judge_note": "四个数字都应正确：12、4、4、2；单位对应关系也要正确。",
+      "keyword_groups": null
+    },
+    {
+      "id": "q23",
+      "category": "单帧查询",
+      "question": "第 75 个采样帧（9.38 秒）里检测到了几个人？",
+      "reference": "4 个 person 检测。",
+      "judge_note": "答出 4 个人即可。",
+      "keyword_groups": null
+    },
+    {
+      "id": "q24",
+      "category": "跨帧比较",
+      "question": "第 0 个和第 800 个采样帧共同检测到的类别有哪些（至少说出两类）？",
+      "reference": "共有四类：窗户（window）、建筑（building）、门（door）和长椅（bench）；答出其中至少两类即可。",
+      "judge_note": "答出任意至少两类共同类别（window、building、door、bench）即正确；若只答出一类或提到不在这四类中的类别，判错或酌情。",
+      "keyword_groups": null
+    },
+    {
+      "id": "q25",
+      "category": "跨帧比较",
+      "question": "整段视频是否从室外校园开始、在约 47–65 秒进入带有室内家具的区域、随后又回到室外？",
+      "reference": "是。视频前段是室外校园（建筑、树木、人行道、路灯等）；约 47–65 秒出现椅子（49–60 秒）、桌子、画作、天花板等室内元素；之后再次出现道路、车辆、建筑与树木等室外景象。",
+      "judge_note": "必须判断为“是”，并体现室外→室内（约 47–65 秒）→室外的大致过程；细节不必完整。",
+      "keyword_groups": null
+    }
+  ]
+}

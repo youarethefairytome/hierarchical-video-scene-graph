@@ -404,8 +404,9 @@ class RealSceneTest(unittest.TestCase):
             {row["strategy"] for row in bundle["algorithm_comparison"]},
             {"hungarian", "greedy", "min_cost_flow_global", "kalman_reid"},
         )
-        self.assertTrue(all(0 <= row["proxy_score"] <= 100 for row in bundle["algorithm_comparison"]))
-        self.assertIn("代理指标推荐", bundle["summary"]["comparison"])
+        self.assertTrue(all(row["evaluated_frames"] == 8 for row in bundle["algorithm_comparison"]))
+        self.assertTrue(all(row["runtime_repeats"] == 3 for row in bundle["algorithm_comparison"]))
+        self.assertIn("实测范围：8 帧", bundle["summary"]["algorithm_comparison_text"])
         self.assertGreater(len(bundle["clips"]), 0)
         label = bundle["summary"]["top_labels"][0][0]
         rows = search_bundle(bundle, label, "实体")

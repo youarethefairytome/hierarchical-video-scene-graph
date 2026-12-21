@@ -30,7 +30,7 @@ def main():
     parser = argparse.ArgumentParser(description="重算算法比较并回填 bundle")
     parser.add_argument(
         "--scene", type=Path,
-        default=ROOT.parent / "计算机图形学" / "HSGG_NAVQA_JSON" / "hsgg_navqa_seq0_every10_full",
+        default=ROOT.parent / "HSGG_NAVQA_JSON" / "hsgg_navqa_seq0_every10_full",
     )
     parser.add_argument(
         "--out", type=Path, default=ROOT / "processed" / "navqa_seq0",

@@ -207,6 +207,289 @@ def _kitti_text(report: dict | None) -> str:
 """
 
 
+def _qa_eval_report() -> dict | None:
+    for name in ("nextqa_public_sample300_eval.json", "openeqa_public_sample300_eval.json",
+                 "navqa_public_seq0_eval.json"):
+        path = ROOT / "eval_results" / name
+        if not path.is_file():
+            continue
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(report, dict) and report.get("summary"):
+            return report
+    return None
+
+
+def _qa_is_openeqa(report: dict | None) -> bool:
+    summary = (report or {}).get("summary", {})
+    return bool(summary.get("sampling") and "category_counts" in summary)
+
+
+def _qa_is_nextqa(report: dict | None) -> bool:
+    summary = (report or {}).get("summary", {})
+    return summary.get("dataset") == "NExT-QA"
+
+
+def _qa_pct(value) -> str:
+    return "—" if value is None else f"{value * 100:.1f}%"
+
+
+def _qa_num(value) -> str:
+    return "—" if value is None else str(value)
+
+
+def _qa_eval_frame(report: dict | None) -> pd.DataFrame:
+    rows = []
+    if _qa_is_nextqa(report):
+        columns = [
+            ("label", "关联算法"),
+            ("correct_total", "正确/总数"),
+            ("accuracy", "五选一准确率"),
+            ("accuracy_completed", "完成题准确率"),
+            ("completed_total", "完成/总数"),
+            ("failures", "失败题数"),
+        ]
+        for item in report.get("summary", {}).get("algorithms", []):
+            rows.append([
+                item.get("label", item.get("strategy", "")),
+                f"{item.get('correct', 0)}/{item.get('total', 0)}",
+                _qa_pct(item.get("accuracy")),
+                _qa_pct(item.get("accuracy_completed")),
+                f"{item.get('completed', 0)}/{item.get('total', 0)}",
+                item.get("failures", 0),
+            ])
+        return pd.DataFrame(rows, columns=[title for _, title in columns])
+    if _qa_is_openeqa(report):
+        columns = [
+            ("label", "关联算法"),
+            ("completed_total", "完成/总数"),
+            ("normalized", "归一化分数 (0–100)"),
+            ("raw_mean", "原始均分 (1–5)"),
+            ("good_rate", "好答案率 (≥4)"),
+            ("exact_rate", "完全匹配率 (=5)"),
+            ("distribution", "分数分布 1/2/3/4/5"),
+            ("failures", "失败题数"),
+            ("judge_errors", "裁判失败"),
+        ]
+        for item in report.get("summary", {}).get("algorithms", []):
+            dist = item.get("score_distribution") or {}
+            rows.append([
+                item.get("label", item.get("strategy", "")),
+                f"{item.get('completed', 0)}/{item.get('total', 0)}",
+                _qa_num(item.get("normalized_score")),
+                _qa_num(item.get("raw_mean_score")),
+                _qa_pct(item.get("good_rate")),
+                _qa_pct(item.get("exact_rate")),
+                "/".join(str(dist.get(str(k), 0)) for k in (1, 2, 3, 4, 5)),
+                item.get("failures", 0),
+                item.get("judge_errors", 0),
+            ])
+        return pd.DataFrame(rows, columns=[title for _, title in columns])
+    columns = [
+        ("label", "关联算法"),
+        ("completed_total", "完成/总数"),
+        ("binary", "binary 准确率 (n=4)"),
+        ("text", "text 裁判准确率 (n=5)"),
+        ("answerable", "binary+text (n=9)"),
+        ("time", "time 解析/7"),
+        ("time_mae", "time MAE(分钟)"),
+        ("duration", "duration 解析/2"),
+        ("duration_mae", "duration MAE(分钟)"),
+        ("position", "position 解析/12"),
+        ("position_l2", "position L2 误差"),
+        ("failures", "失败题数"),
+    ]
+    if report:
+        for item in report.get("summary", {}).get("algorithms", []):
+            rows.append([
+                item.get("label", item.get("strategy", "")),
+                f"{item.get('completed', 0)}/{item.get('total', 0)}",
+                _qa_pct(item.get("binary_accuracy")),
+                _qa_pct(item.get("text_accuracy")),
+                _qa_pct(item.get("answerable_accuracy")),
+                f"{item.get('time_parsed', 0)}/{item.get('time_total', 0)}",
+                _qa_num(item.get("time_mae_minutes")),
+                f"{item.get('duration_parsed', 0)}/{item.get('duration_total', 0)}",
+                _qa_num(item.get("duration_mae_minutes")),
+                f"{item.get('position_parsed', 0)}/{item.get('position_total', 0)}",
+                _qa_num(item.get("position_mean_l2")),
+                item.get("failures", 0),
+            ])
+    return pd.DataFrame(rows, columns=[title for _, title in columns])
+
+
+NEXTQA_TYPE_LABELS = {
+    "CW": "CW 因果 why", "CH": "CH 因果 how", "TN": "TN 时序 next", "TC": "TC 时序 earlier",
+    "TP": "TP 时序 after", "DO": "DO 描述物体", "DL": "DL 描述位置", "DC": "DC 描述属性/计数",
+    "causal": "因果大类（CW+CH）", "temporal": "时序大类（TN+TC+TP）", "descriptive": "描述大类（DO+DL+DC）",
+}
+
+
+def _qa_category_frame(report: dict | None) -> pd.DataFrame:
+    algorithms = (report or {}).get("summary", {}).get("algorithms", [])
+    labels = [item.get("label", item.get("strategy", "")) for item in algorithms]
+    columns = ["类别", "题数", *labels]
+    rows = []
+    if _qa_is_nextqa(report):
+        summary = report.get("summary", {})
+        counts = summary.get("type_counts") or {}
+        for code in report.get("types") or [c for c in NEXTQA_TYPE_LABELS if c not in ("causal", "temporal", "descriptive") and counts.get(c)]:
+            cells = []
+            for item in algorithms:
+                value = ((item.get("type_scores") or {}).get(code) or {}).get("accuracy")
+                cells.append(_qa_pct(value))
+            rows.append([NEXTQA_TYPE_LABELS.get(code, code), counts.get(code, 0), *cells])
+        group_counts = summary.get("group_counts") or {}
+        for group in ("causal", "temporal", "descriptive"):
+            if not group_counts.get(group):
+                continue
+            cells = []
+            for item in algorithms:
+                value = ((item.get("group_scores") or {}).get(group) or {}).get("accuracy")
+                cells.append(_qa_pct(value))
+            rows.append([NEXTQA_TYPE_LABELS.get(group, group), group_counts.get(group, 0), *cells])
+    elif _qa_is_openeqa(report):
+        counts = report.get("category_counts") or {}
+        for category in report.get("categories") or []:
+            cells = []
+            for item in algorithms:
+                value = ((item.get("category_scores") or {}).get(category) or {}).get("normalized_score")
+                cells.append("—" if value is None else value)
+            rows.append([category, counts.get(category, 0), *cells])
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _qa_tool_frame(report: dict | None) -> pd.DataFrame:
+    columns = [
+        ("label", "关联算法"),
+        ("tools", "平均工具调用"),
+        ("search", "search_graph"),
+        ("node", "get_node"),
+        ("frame", "get_frame"),
+        ("overview", "graph_overview"),
+        ("avg_frame", "平均 get_frame"),
+        ("total_frame", "get_frame 总次数"),
+        ("frame_rate", "含 get_frame 比例"),
+        ("llm", "平均 LLM 调用"),
+        ("latency", "平均耗时/秒"),
+        ("tokens", "平均 tokens"),
+    ]
+    rows = []
+    if report:
+        for item in report.get("summary", {}).get("algorithms", []):
+            avg = item.get("tool_name_avg") or {}
+            rows.append([
+                item.get("label", item.get("strategy", "")),
+                item.get("avg_tool_calls", 0),
+                avg.get("search_graph", 0),
+                avg.get("get_node", 0),
+                avg.get("get_frame", 0),
+                avg.get("graph_overview", 0),
+                item.get("avg_get_frame_calls", 0),
+                item.get("total_get_frame_calls", 0),
+                f"{item.get('get_frame_question_rate', 0) * 100:.0f}%",
+                item.get("avg_llm_calls", 0),
+                item.get("avg_latency_seconds", 0),
+                int(item.get("avg_total_tokens", 0)),
+            ])
+    return pd.DataFrame(rows, columns=[title for _, title in columns])
+
+
+def _qa_eval_matrix_frame(report: dict | None) -> pd.DataFrame:
+    if not report:
+        return pd.DataFrame(columns=["序号", "题型", "问题"])
+    algorithms = report.get("summary", {}).get("algorithms", [])
+    labels = [(item.get("strategy"), item.get("label", "")) for item in algorithms]
+    if _qa_is_nextqa(report):
+        columns = ["序号", "题型", "视频", "问题", "正确答案", *[label for _, label in labels]]
+        rows = []
+        for item in report.get("matrix", []):
+            cells = []
+            for strategy, _ in labels:
+                record = (item.get("results") or {}).get(strategy) or {}
+                if record.get("error"):
+                    cells.append("失败")
+                elif record.get("option"):
+                    cells.append(f"{record.get('option')}{'✓' if record.get('correct') else '✗'}")
+                else:
+                    cells.append("—")
+            answer = f"{item.get('answer_letter', '')}. {item.get('answer_text', '')}"
+            rows.append([item.get("index", ""), item.get("type", ""), item.get("video", ""),
+                         str(item.get("question", "")), answer, *cells])
+        return pd.DataFrame(rows, columns=columns)
+    if _qa_is_openeqa(report):
+        columns = ["序号", "类别", "场景", "问题", *[label for _, label in labels]]
+        rows = []
+        for item in report.get("matrix", []):
+            cells = []
+            for strategy, _ in labels:
+                record = (item.get("results") or {}).get(strategy) or {}
+                if record.get("error"):
+                    cells.append("运行失败")
+                elif record.get("score") is None:
+                    cells.append("—")
+                else:
+                    cells.append(f"{record.get('score')} 分")
+            rows.append([item.get("index", ""), item.get("category", ""), item.get("episode", ""),
+                         str(item.get("question", "")), *cells])
+        return pd.DataFrame(rows, columns=columns)
+    columns = ["序号", "题型", "问题", *[label for _, label in labels]]
+    rows = []
+    for item in report.get("matrix", []):
+        cells = []
+        for strategy, _ in labels:
+            record = (item.get("results") or {}).get(strategy) or {}
+            cells.append(record.get("outcome", "—"))
+        question = str(item.get("question", "")).split("\n")[-1]
+        rows.append([item.get("index", ""), item.get("type", ""), question, *cells])
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _qa_eval_text(report: dict | None) -> str:
+    if not report:
+        return ("## 四算法公开题库问答对比\n\n结果不可用；请先运行 "
+                "`python scripts/eval_nextqa_public.py --workers 16 --search-rounds 5 --retries 3`。")
+    summary = report.get("summary", {})
+    if _qa_is_nextqa(report):
+        counts = summary.get("type_counts") or {}
+        type_text = "、".join(f"{code} {count}" for code, count in counts.items())
+        group_counts = summary.get("group_counts") or {}
+        group_text = "、".join(f"{name} {group_counts.get(name, 0)}" for name in ("causal", "temporal", "descriptive"))
+        return f"""## 四算法公开题库问答对比（NExT-QA val 分层抽样 300 题，五选一）
+
+- 题目：公开数据集 **NExT-QA val**（官方 `val.csv`，共 {summary.get('val_videos', 0)} 个视频 / {summary.get('val_rows', 0)} 道题；本地 `data/nextqa/val.csv`）。保留本地 HSGG 帧数 ≥ {summary.get('min_frames', 0)} 的视频（{summary.get('usable_videos', 0)} 个视频 / {summary.get('usable_questions', 0)} 题），按 8 个题型分层抽取 **{summary.get('question_count', 0)} 题**（seed={summary.get('seed')}），覆盖 {summary.get('scene_count', 0)} 个视频。题型分布：{type_text}；合并为：{group_text}。
+- 评测：同一模型 `{summary.get('model', '')}`，四种关联算法各独立回答 300 题（共 1200 次问答），每题新建图检索上下文，最多 **{summary.get('search_rounds', 0)} 轮**检索、每轮最多 2 个有效工具调用，并发 {summary.get('workers', 0)}，评测时间 {summary.get('generated_at', '')}。
+- **方法更新**：Kalman + ReID + Hungarian 在逐帧卡尔曼关联后增加轨迹级全局重连：对碎片轨迹尾部与另一轨迹头部按尾部速度外推几何，并联合属性 token、父子层次与关系签名计算相似度，用全局一对一匹配串联碎片（最大间隔 6 个采样帧）；231 个场景总轨迹数从 89,678 降到 77,296。其余三种关联策略保持原实现。
+- 判分：NExT-QA 官方五选一精确匹配。题干后给出 A–E 五个候选项，模型输出选项字母，与官方 `answer` 下标比对；准确率 = 正确题数 / 300，随机猜测基线 20%。
+- **数据与视频**：570 个 val 原始视频已下载到 `data/nextqa/videos/`（约 2.49 GB）；已按 HSGG 源帧号抽取 9,824 张关键帧到 `data/nextqa/keyframes/`，并生成 `data/nextqa/keyframe_index.json` 检索索引，可用 `scripts/search_nextqa_keyframes.py` 按标签/属性文本检索关键帧并与原视频时间戳对齐。
+- **限制**：本地场景图来自 HSGG 每 30 帧采样（25fps 下约 1.2 秒一帧），纯图问答看不到原视频画面、音频和动作细节；因果与时序题占比高，描述类题与当前图能力更匹配。
+- 工具调用、`get_frame` 次数等指标在成功完成的问答上统计；不计自动附加的初始 `graph_overview` 概览。
+"""
+    if _qa_is_openeqa(report):
+        counts = summary.get("category_counts") or {}
+        category_text = "、".join(f"{name} {count}" for name, count in counts.items())
+        dataset_counts = summary.get("dataset_counts") or {}
+        dataset_text = "、".join(f"{name} {count}" for name, count in dataset_counts.items())
+        return f"""## 四算法公开题库问答对比（OpenEQA 分层抽样 300 题）
+
+- 题目：公开数据集 **OpenEQA v0**（`facebookresearch/open-eqa` 的 `data/open-eqa-v0.json`，共 {summary.get('total_questions', 0)} 题）；按 7 个 category 分层配额随机抽取 **{summary.get('question_count', 0)} 题**（seed={summary.get('seed')}），覆盖 {summary.get('scene_count', 0)} 个场景（{dataset_text}）。类别分布：{category_text}。
+- 模型 `{summary.get('model', '')}`，四种算法各独立问答 300 题（共 1200 次问答），每题新建图检索上下文，并发 {summary.get('workers', 0)}，评测时间 {summary.get('generated_at', '')}。
+- 判分按 OpenEQA 官方 LLM-Match 口径：有 `extra_answers` 的题用官方 `mmbench-extra` 提示词，其余用官方 `mmbench` 提示词，由同一模型裁判给出 1–5 分；最终归一化分数 = `100 × (clip(score,1,5)−1)/4`，即 1 分=0、2 分=25、3 分=50、4 分=75、5 分=100。问答运行失败按 1 分计（0 分）。
+- **限制**：OpenEQA 是面向第一视角视频的具身问答，本地场景图来自 HSGG 每 2 帧采样的单帧场景图，缺少音频、连续运动与部分小物体细节；裁判使用同一本地模型（temperature=0），分数主要用于四种算法之间的相对比较。
+- 工具调用、`get_frame` 次数等指标在成功完成的问答上统计；不计自动附加的初始 `graph_overview` 概览。
+"""
+    return f"""## 四算法公开题库问答对比（NavQA seq0，30 题）
+
+- 题目：公开数据集 **NavQA Revised**（`Qiuchen-Wang/NavQA_Revised`，revision `{summary.get('source_revision', '')}`）中 `seq_id=0` 的全部 30 道题，题面与官方答案未改动；`position` 12、`time` 7、`text` 5、`binary` 4、`duration` 2。
+- 模型 `{summary.get('model', '')}`，四种算法各独立问答 30 题，每题新建图检索上下文，并发 {summary.get('workers', 0)}，评测时间 {summary.get('generated_at', '')}。
+- 判分按 NavQA 官方题型口径：binary 对比官方 yes/no；text 由同一模型严格裁判对比官方参考答案；time/duration 计算分钟绝对误差；position 计算三维坐标 L2 误差。未给出可解析数值/坐标记为“未解析”，不计入误差均值，单独显示解析率。
+- **限制**：NavQA 是机器人导航记忆问答，题面带时钟时间与三维位姿；当前场景图只有 2D 框、属性、层次、2D 关系与视频帧时间轴，没有 SLAM 位姿和时钟映射，因此 position/time/duration 大多无法解析；binary + text 共 9 题是图可支持的对比口径。
+- 工具调用、`get_frame` 次数等指标在成功完成的问答上统计；不计自动附加的初始 `graph_overview` 概览。
+"""
+
+
 def _row_dict(row_value) -> dict | None:
     if row_value is None:
         return None
@@ -234,6 +517,16 @@ def build_demo(workspace: AnalysisWorkspace | None = None):
     kitti_text = _kitti_text(kitti_report)
     kitti_metrics_table = _kitti_metrics_frame(kitti_report)
     kitti_runtime_table = _kitti_runtime_frame(kitti_report)
+    qa_eval = _qa_eval_report()
+    qa_eval_is_nextqa = _qa_is_nextqa(qa_eval)
+    qa_eval_is_openeqa = (not qa_eval_is_nextqa) and _qa_is_openeqa(qa_eval)
+    qa_source_label = ("NExT-QA val 分层 300 题（五选一）" if qa_eval_is_nextqa else
+                       "OpenEQA 分层 300 题" if qa_eval_is_openeqa else "NavQA 公开题")
+    qa_eval_text = _qa_eval_text(qa_eval)
+    qa_eval_table = _qa_eval_frame(qa_eval)
+    qa_category_table = _qa_category_frame(qa_eval)
+    qa_tool_table = _qa_tool_frame(qa_eval)
+    qa_eval_matrix = _qa_eval_matrix_frame(qa_eval)
     videos = workspace.videos()
     if not videos:
         raise ValueError("没有可用视频，请先运行 python scripts/prepare_nextqa_demo.py。")
@@ -316,6 +609,21 @@ def build_demo(workspace: AnalysisWorkspace | None = None):
                     interactive=False,
                     wrap=True,
                 )
+            with gr.Tab("问答对比"):
+                gr.Markdown(qa_eval_text)
+                qa_total_label = (f"{qa_source_label}准确率" if qa_eval_is_nextqa else
+                                  f"{qa_source_label}总分（OpenEQA 官方 LLM-Match）" if qa_eval_is_openeqa else
+                                  f"{qa_source_label}官方题型指标（seq0，30 题）")
+                qa_category_label = (f"{qa_source_label}按题型准确率" if qa_eval_is_nextqa else
+                                     f"{qa_source_label}按类别归一化分数")
+                gr.Dataframe(value=qa_eval_table, label=qa_total_label, interactive=False, wrap=True)
+                if qa_eval_is_nextqa or qa_eval_is_openeqa:
+                    gr.Dataframe(value=qa_category_table, label=qa_category_label,
+                                 interactive=False, wrap=True)
+                gr.Dataframe(value=qa_tool_table, label=f"{qa_source_label}工具与调用指标",
+                             interactive=False, wrap=True)
+                gr.Dataframe(value=qa_eval_matrix, label=f"{qa_source_label}分题结果",
+                             interactive=False, wrap=True)
             with gr.Tab("KITTI 基准"):
                 gr.Markdown(kitti_text)
                 gr.Dataframe(value=kitti_metrics_table,

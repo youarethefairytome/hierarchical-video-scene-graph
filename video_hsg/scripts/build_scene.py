@@ -20,13 +20,17 @@ def main():
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--max-frames", type=int, default=None)
     parser.add_argument("--no-ablation", action="store_true")
+    parser.add_argument("--strategy", default="hungarian",
+                        choices=("hungarian", "greedy", "min_cost_flow", "kalman_reid", "min_cost_flow_global"),
+                        help="仅在 --no-ablation 时生效的跨帧关联策略")
     args = parser.parse_args()
     config = load_config(args.config)
     if args.scene:
         config["paths"]["scene_dir"] = str(args.scene.resolve())
     if args.out:
         config["paths"]["output_dir"] = str(args.out.resolve())
-    build_scene(config, max_frames=args.max_frames, ablation=not args.no_ablation, write=True)
+    build_scene(config, max_frames=args.max_frames, ablation=not args.no_ablation, write=True,
+                strategy=args.strategy)
 
 
 if __name__ == "__main__":

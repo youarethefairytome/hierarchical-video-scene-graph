@@ -162,3 +162,11 @@ python scripts/build_scene.py --scene D:\path\to\scene --out processed\my_scene
 页面里的 VideoGraph 是属性图：`Track`、`Clip`、`Event` 是节点，`SCENE_RELATION`、`PART_OF` 是关系。展示用 NetworkX，不需要安装 Neo4j。
 
 若要放进 Neo4j Browser，打开 `processed/navqa_seq0/neo4j/browser.cypher` 整段执行。完整表是同目录的 CSV。
+
+## NExT-QA 公开题库四算法评测与实验报告
+
+- 实验报告：[docs/实验报告.md](docs/实验报告.md)
+- 抽样配置：configs/nextqa_val_sample300.json（NExT-QA val 按 8 个题型分层抽取 300 题，seed=20261221）
+- 评测脚本：scripts/eval_nextqa_public.py；建包：scripts/prepare_nextqa_bundles.py；关键帧抽取与检索：scripts/build_nextqa_keyframe_index.py、scripts/search_nextqa_keyframes.py
+- 最终结果：eval_results/nextqa_public_sample300_eval.json（Gradio「问答对比」页读取）
+- 复现：python scripts/prepare_nextqa_bundles.py --strategies kalman_reid --rebuild，然后 python scripts/eval_nextqa_public.py --strategies kalman_reid --workers 16 --search-rounds 5 --protocol baseline

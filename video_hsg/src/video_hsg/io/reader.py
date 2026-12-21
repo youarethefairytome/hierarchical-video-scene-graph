@@ -35,6 +35,10 @@ def source_frame_from_name(stem: str, fallback: int) -> int:
     match = re.fullmatch(r"frame_(\d+)_\d+(?:\.\d+)?s", stem)
     if match:
         return int(match.group(1))
+    # OpenEQA: 00036-rgb，前缀数字是原视频帧号。
+    match = re.fullmatch(r"(\d+)-rgb", stem)
+    if match:
+        return int(match.group(1))
     match = re.search(r"_(\d+)$", stem)
     if match:
         return int(match.group(1))

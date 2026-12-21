@@ -329,7 +329,8 @@ def _configure_stdio():
             pass
 
 
-def build_scene(config: dict, max_frames: int | None = None, ablation: bool = True, write: bool = True) -> dict:
+def build_scene(config: dict, max_frames: int | None = None, ablation: bool = True, write: bool = True,
+                strategy: str = "hungarian") -> dict:
     _configure_stdio()
     scene_dir = Path(config["paths"]["scene_dir"])
     output_dir = Path(config["paths"]["output_dir"])
@@ -341,7 +342,7 @@ def build_scene(config: dict, max_frames: int | None = None, ablation: bool = Tr
         algorithm_rows = _run_algorithm_comparison(frames, config["tracking"])
         tracks, match_stats, ablation_rows = _run_ablation(frames, config["tracking"])
     else:
-        tracks, match_stats = track_frames(frames, config["tracking"], progress=True)
+        tracks, match_stats = track_frames(frames, config["tracking"], progress=True, strategy=strategy)
         ablation_rows = []
         algorithm_rows = []
     assign_parent_tracks(frames, tracks)
@@ -404,6 +405,7 @@ def build_scene(config: dict, max_frames: int | None = None, ablation: bool = Tr
             "frame_count": len(frames),
             "built_at": datetime.now().isoformat(timespec="seconds"),
             "method": "HSGG 单帧层次图 + 几何/语义/层次/关系上下文关联 + 时间一致性聚合",
+            "tracking_strategy": strategy,
         },
         "summary": summary,
         "ablation": ablation_rows,
