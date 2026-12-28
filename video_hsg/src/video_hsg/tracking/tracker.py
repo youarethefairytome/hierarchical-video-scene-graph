@@ -78,7 +78,7 @@ def score_matrices(
     center_gate = float(cfg["center_gate"])
     min_iou = float(cfg["min_iou_gate"])
 
-    # Version vectorisée (mêmes formules, somme en float64 puis cast float32 comme l'original).
+    # 向量化实现：公式与原逐对实现一致，先按 float64 求和再转 float32，保证逐位一致。
     labels_t = np.array([track.canonical_label for track in tracks], dtype=object)
     labels_e = np.array([entity.canonical_label for entity in entities], dtype=object)
     label_match = labels_t[:, None] == labels_e[None, :]

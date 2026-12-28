@@ -24,6 +24,16 @@ from video_hsg.tracking.geometry import pairwise_iou
 from video_hsg.tracking.tracker import _association_pairs, track_frames
 
 
+# 真实 HSGG 帧场景图数据体积大、许可受限，不随仓库分发（见 .gitignore）。
+# 依赖真实数据的用例在缺少数据时显式「跳过」而不是「失败」，
+# 使新克隆和 CI 上的 `pytest -q` 结果依然可信；补齐数据后这些用例自动恢复执行。
+_REAL_SCENE_DIR = Path(load_config()["paths"]["scene_dir"]) / "frame_scene_graphs"
+requires_real_scene = unittest.skipUnless(
+    _REAL_SCENE_DIR.is_dir(),
+    f"需要真实 HSGG 帧场景图数据（未随仓库分发）: {_REAL_SCENE_DIR}",
+)
+
+
 def _entity(frame_id: int, label: str, box: list[float], score: float = 0.9) -> FrameEntity:
     entity = FrameEntity(
         frame_id=frame_id,
@@ -298,6 +308,7 @@ class TimelineLayerTest(unittest.TestCase):
 
 
 class LayeredSceneTest(unittest.TestCase):
+    @requires_real_scene
     def test_frame_has_five_layers(self):
         from video_hsg.visualization.layered import build_layered_scene
 
@@ -379,6 +390,7 @@ class SearchTest(unittest.TestCase):
 
 
 class RealSceneTest(unittest.TestCase):
+    @requires_real_scene
     def test_reader_aligns_relation_indexes(self):
         config = load_config()
         frames, _warnings, mismatches = load_frames(Path(config["paths"]["scene_dir"]), config, max_frames=5)
@@ -392,6 +404,7 @@ class RealSceneTest(unittest.TestCase):
                 self.assertEqual(subject.local_name, relation.subject_local_name)
                 self.assertEqual(obj.local_name, relation.object_local_name)
 
+    @requires_real_scene
     def test_short_pipeline_is_queryable(self):
         config = load_config()
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,0 +1,41 @@
+# 模型接口配置模板 / Model endpoint configuration template
+#
+# 用法 / Usage:
+#   1. 复制本文件为仓库根目录的 config.toml / Copy this file to `config.toml` at the repository root
+#   2. 填入自己的接口地址与密钥 / Fill in your own endpoint and API key
+#   3. config.toml 已被 .gitignore 排除，不会进入版本库 / config.toml is gitignored and never committed
+#
+# 读取位置 / Read by:
+#   scripts/eval_nextqa_public.py, scripts/eval_openeqa_public.py,
+#   scripts/eval_public_navqa.py, scripts/eval_qa_algorithms.py
+#   经由 / via `_load_model_config()` in scripts/eval_qa_algorithms.py
+#
+# 三个字段缺一不可，否则脚本抛出「模型配置不完整」/ All three fields are required.
+# 兼容 OpenAI Chat Completions 协议 / Any OpenAI-compatible Chat Completions endpoint works.
+
+# 模型名称 / Model name.
+# 报告中的主评测使用 / The main evaluation in the report used:
+#   model = "deepseek-v4.1-flash"
+model = "your-model-name"
+
+# 接口基地址 / API base URL.
+# 会被规范化为 chat/completions 端点 / Normalised to the chat/completions endpoint.
+base_url = "https://api.example.com/v1"
+
+# 密钥 / API key. 不要提交真实密钥 / Never commit a real key.
+api_key = "sk-replace-me"
+
+# ---------------------------------------------------------------------------
+# 说明 / Notes
+#
+# 评测协议参数不在本文件，而在命令行与 configs/ 中：
+# Evaluation protocol parameters live in the CLI and configs/, not here:
+#
+#   --search-rounds 5     检索轮数 / retrieval rounds (NExT-QA 主评测 / main eval)
+#   --workers 16          并发数 / concurrency
+#   configs/nextqa_val_sample300.json   分层抽样题目清单 / stratified sample manifest
+#   configs/default.yaml                跟踪与关联阈值 / tracking & association thresholds
+#
+# 温度固定为 0（代码内设定），以降低生成随机性。
+# Temperature is fixed to 0 in code to reduce sampling nondeterminism.
+# ---------------------------------------------------------------------------

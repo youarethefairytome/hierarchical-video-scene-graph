@@ -28,6 +28,10 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
+# Office / 编辑器临时锁文件（打开 md/docx 时生成，不应提交）
+~$*
+*.tmp
+
 # 本地 API 凭据
 .env
 .env.*

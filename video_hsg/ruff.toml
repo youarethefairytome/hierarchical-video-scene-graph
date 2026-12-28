@@ -1,0 +1,39 @@
+# Ruff —— 代码规范性配置 / Code style configuration
+#
+# 分层策略 / Tiered policy:
+#   1. 门禁层 (CI 阻塞) / Blocking gate: 正确性规则，必须为零。
+#      Correctness rules that must stay at zero — enforced by GitHub Actions.
+#   2. 建议层 (人工审阅) / Advisory: 风格与可读性，逐步收敛，不阻塞 CI。
+#      Style/readability rules, converged gradually, not CI-blocking.
+#
+# 门禁 / Gate:
+#   ruff check src app scripts tests
+# 建议层全量扫描 / Full advisory scan:
+#   ruff check src app scripts tests --select E,F,I,UP,SIM,C4,B --statistics
+#
+# 说明 / Note: 本配置只声明标准，不批量重排既有代码，
+# 以免在评测复现期引入无关差异。/ This config declares the standard without
+# mass-reformatting existing code, to avoid unrelated diffs during evaluation.
+
+target-version = "py311"
+line-length = 120
+extend-exclude = ["venv", "processed", "data", "__pycache__"]
+
+[lint]
+# E9  语法/缩进错误 / syntax & indentation errors
+# F63 断言与比较误用 / invalid assertion & comparison usage
+# F7  语法级逻辑错误 / syntax-level logic errors
+# F82 未定义名称 / undefined names
+# F401 未使用的导入 / unused imports
+select = ["E9", "F63", "F7", "F82", "F401"]
+
+[lint.per-file-ignores]
+# 测试与脚本在导入前插入 sys.path，导入顺序有意为之。
+# Tests and scripts insert sys.path before importing; import order is intentional.
+"tests/*" = ["E402"]
+"scripts/*" = ["E402"]
+"app/*" = ["E402"]
+
+[format]
+quote-style = "double"
+indent-style = "space"

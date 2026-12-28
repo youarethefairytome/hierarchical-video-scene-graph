@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Hierarchical Video Scene Graph Generation for Long-Video Understanding"
+abstract: >-
+  Temporal-layer extension of single-frame hierarchical scene graphs (HSGG):
+  cross-frame association with four interchangeable strategies (Hungarian,
+  greedy, sequence-level min-cost flow, Kalman with tracklet ReID stitching),
+  temporal smoothing and event extraction, a four-level Frame/Track/Clip/Video
+  representation, and evidence-grounded tool-based video question answering.
+  Association quality is evaluated on KITTI Tracking with official TrackEval;
+  downstream QA is evaluated on a stratified 300-question NExT-QA val sample.
+type: software
+authors:
+  - family-names: Liu
+    given-names: Hongyu
+    affiliation: "School of Computer Science and Engineering, Central South University"
+  - family-names: Zhu
+    given-names: Yiming
+    affiliation: "School of Computer Science and Engineering, Central South University"
+  - family-names: Wang
+    given-names: Sihan
+    affiliation: "School of Computer Science and Engineering, Central South University"
+year: 2026
+date-released: "2026-12-28"
+version: "1.0.0"
+license: MIT
+repository-code: "https://github.com/youarethefairytome/hierarchical-video-scene-graph"
+keywords:
+  - video scene graph
+  - multi-object tracking
+  - data association
+  - Kalman filter
+  - tracklet stitching
+  - video question answering
+  - KITTI
+  - NExT-QA
+  - HOTA
+identifiers:
+  - type: url
+    value: "https://github.com/youarethefairytome/hierarchical-video-scene-graph"
+    description: "Source repository"
