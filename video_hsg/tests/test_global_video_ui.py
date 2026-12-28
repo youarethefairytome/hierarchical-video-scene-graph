@@ -19,7 +19,18 @@ from scene_fixtures import scene_workspace
 from gradio_app import build_demo
 
 
+# 固定评测集场景包（processed/navqa_seq0/scene_bundle.json）体积大、不随仓库分发（见 .gitignore）。
+# 缺少该产物时「算法比较」表为空，依赖它的断言无法成立；此处显式「跳过」而不是「失败」，
+# 使新克隆和 CI 上的 `pytest -q` 结果依然可信；补齐产物后本用例自动恢复执行。
+_BENCHMARK_BUNDLE = ROOT / "processed" / "navqa_seq0" / "scene_bundle.json"
+requires_benchmark_bundle = unittest.skipUnless(
+    _BENCHMARK_BUNDLE.is_file(),
+    f"需要固定评测集场景包（未随仓库分发）: {_BENCHMARK_BUNDLE}",
+)
+
+
 class GlobalVideoUITest(unittest.TestCase):
+    @requires_benchmark_bundle
     def test_switch_updates_every_tab_and_clears_previous_data(self):
         with tempfile.TemporaryDirectory() as folder:
             workspace = scene_workspace(Path(folder))
