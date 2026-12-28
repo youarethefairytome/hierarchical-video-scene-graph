@@ -20,21 +20,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party data and models are NOT covered by this license and remain under
-their own terms:
-
-- KITTI Tracking benchmark (Karlsruhe Institute of Technology / Toyota
-  Technological Institute at Chicago): CC BY-NC-SA 3.0. Non-commercial use only.
-- Regionlets public detections for KITTI: distributed by the KITTI project.
-- NExT-QA / NExT-GQA dataset (Xiao et al., National University of Singapore):
-  see the dataset's own license and terms of use.
-- HSGG single-frame scene-graph outputs (upstream project): see that project's
-  license. This repository consumes its JSON outputs and does not redistribute
-  its model weights.
-
-Datasets, downloaded videos, keyframes and generated scene bundles are excluded
-from this repository (see .gitignore) and must be obtained from their original
-sources under their respective licenses.

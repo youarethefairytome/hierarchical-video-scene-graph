@@ -171,7 +171,7 @@ python scripts\eval_nextqa_public.py --workers 16 --search-rounds 5
 
 ## 9. 许可 / License
 
-代码以 [MIT](LICENSE) 许可发布。**第三方数据与模型不适用本许可**（KITTI 为非商业许可），详见 LICENSE 末尾说明。
+代码以 [MIT](LICENSE) 许可发布。**第三方数据与模型不适用本许可**（KITTI 为非商业许可），详见 [NOTICE.md](NOTICE.md)。
 
 ---
 
